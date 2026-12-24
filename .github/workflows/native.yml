@@ -33,7 +33,10 @@ jobs:
               cargo build --release --locked --bin tailsync --target "$target"
               binary="target/$target/release/tailsync"
             fi
-            cp "$binary" "target/release/tailsync-$target"
+            cli="target/release/tailsync-$target"
+            cp "$binary" "$cli"
+            codesign --force --sign - --identifier io.tailsync.cli "$cli"
+            codesign --verify --strict "$cli"
           done
           lipo target/release/tailsync-aarch64-apple-darwin -verify_arch arm64
           lipo target/release/tailsync-x86_64-apple-darwin -verify_arch x86_64
@@ -95,7 +98,10 @@ jobs:
         with:
           components: clippy
       - if: runner.os == 'macOS'
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          # Tauri가 DMG와 ZIP에 같은 자체 서명 앱을 넣도록 패키징 전에 설정한다.
+          echo 'APPLE_SIGNING_IDENTITY=-' >> "$GITHUB_ENV"
       - if: runner.os == 'Windows'
         run: rustup target add ${{ matrix.target }}
       - if: runner.os == 'Linux'
@@ -125,13 +131,16 @@ jobs:
         run: cargo clippy --release --locked --workspace --all-targets -- -D warnings
       - if: matrix.target != 'aarch64-pc-windows-msvc'
         run: cargo test --release --locked -p tailsync-desktop
-      - name: Mac 앱 실행 권한과 번들 구조 보존
+      - name: Mac 앱 서명과 압축 해제 후 무결성 확인
         if: runner.os == 'macOS'
         run: |
           cd target/universal-apple-darwin/release/bundle/macos
           lipo TailSync.app/Contents/MacOS/tailsync-desktop -verify_arch arm64
           lipo TailSync.app/Contents/MacOS/tailsync-desktop -verify_arch x86_64
+          codesign --verify --strict --all-architectures TailSync.app
           ditto -c -k --keepParent TailSync.app TailSync.app.zip
+          ditto -x -k TailSync.app.zip "$RUNNER_TEMP/unpacked"
+          codesign --verify --strict --all-architectures "$RUNNER_TEMP/unpacked/TailSync.app"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}
@@ -216,6 +225,7 @@ jobs:
 
           - 데스크톱 앱을 설치하려면 마지막 줄 끝에 `--desktop`을 붙이세요.
           - Mac 앱은 `~/Applications`에 설치됩니다. 기존 앱은 덮어쓰지 않습니다.
+          - Mac용 파일에는 무결성 검사용 자체 서명을 적용했습니다. Apple Developer ID 서명과 공증은 적용되지 않았습니다.
           - Linux x86_64 앱에는 `ar`, `tar`, `gzip`, GTK 3, WebKitGTK 4.1과 GStreamer가 필요합니다.
           - Windows에서는 아래의 CPU에 맞는 `setup.exe`를 사용하세요.
 

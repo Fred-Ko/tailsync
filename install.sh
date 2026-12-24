@@ -111,6 +111,12 @@ install_mac() {
     [ -x "$app/Contents/MacOS/tailsync-desktop" ] || fail "Mac 앱 실행 파일이 없습니다."
     bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
     [ "$bundle" = io.tailsync.desktop ] || fail "Mac 앱 식별자가 다릅니다."
+    if [ -d "$app/Contents/_CodeSignature" ]; then
+        /usr/bin/codesign --verify --strict --all-architectures "$app" ||
+            fail "Mac 앱의 코드 서명 검사를 통과하지 못했습니다."
+    else
+        printf '이전 빌드에는 Mac 앱 번들 서명이 없어 SHA-256만 확인했습니다.\n' >&2
+    fi
     mv "$app" "$target"
 }
 
