@@ -14,6 +14,8 @@ fn idle() -> Result<()> {
     let seconds = std::env::var("TS_IDLE_SECONDS")
         .unwrap_or("120".into())
         .parse::<u64>()?;
+    ensure!((1..=86400).contains(&seconds), "unsupported interval");
+    let stop = std::env::var_os("TS_TEST_STOP").map(std::path::PathBuf::from);
     let tmp = tempfile::tempdir()?;
     let home = Home::open(Some(tmp.path().join("state")))?;
     let folder = tmp.path().join("docs");
@@ -45,19 +47,36 @@ fn idle() -> Result<()> {
         let hz = String::from_utf8(Command::new("getconf").arg("CLK_TCK").output()?.stdout)?
             .trim()
             .parse::<f64>()?;
+        let memory = || -> Result<(i64, i64)> {
+            let status = fs::read_to_string(format!("/proc/{pid}/status"))?;
+            let kib = |field: &str| -> Result<i64> {
+                Ok(status
+                    .lines()
+                    .find_map(|line| line.strip_prefix(field))
+                    .and_then(|s| s.split_whitespace().next())
+                    .context("memory field")?
+                    .parse()?)
+            };
+            Ok((kib("VmRSS:")?, kib("VmHWM:")?))
+        };
+        let rss = memory()?.0;
         let start = Instant::now();
         let base = sample()?;
         for i in 1..=seconds {
             thread::sleep(Duration::from_secs(1));
             ensure!(child.try_wait()?.is_none(), "daemon exited");
-            if i % 30 == 0 || i == seconds {
+            let finish = i == seconds || stop.as_ref().is_some_and(|p| p.exists());
+            if i % 30 == 0 || finish {
                 let cpu = (sample()? - base) * 100. / hz / start.elapsed().as_secs_f64();
-                let status = fs::read_to_string(format!("/proc/{pid}/status"))?;
-                let memory = status
-                    .lines()
-                    .find(|s| s.starts_with("VmHWM:"))
-                    .context("VmHWM")?;
-                println!("elapsed={:?} cpu={cpu:.3}% {memory}", start.elapsed());
+                let (current, peak) = memory()?;
+                println!(
+                    "elapsed={:?} cpu={cpu:.5}% rss_kib={current} growth_kib={} peak_kib={peak}",
+                    start.elapsed(),
+                    current - rss
+                );
+            }
+            if finish {
+                break;
             }
         }
         Ok(())

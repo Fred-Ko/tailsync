@@ -27,7 +27,30 @@ jobs:
             target/release/tailsync
             target/release/tailsync.exe
 
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm test:ui
+
   desktop:
+    needs: frontend
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +73,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - if: runner.os == 'Windows'
@@ -70,6 +95,17 @@ jobs:
         run: pnpm test
       - working-directory: apps/desktop
         run: pnpm exec tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.format }}
+      - if: runner.os == 'macOS'
+        working-directory: apps/desktop
+        env:
+          TS_UI_BROWSER: webkit
+        run: |
+          pnpm exec playwright install webkit
+          pnpm test:ui
+      - if: matrix.target != 'aarch64-pc-windows-msvc'
+        run: cargo clippy --release --locked --workspace --all-targets -- -D warnings
+      - if: matrix.target != 'aarch64-pc-windows-msvc'
+        run: cargo test --release --locked -p tailsync-desktop
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}

@@ -5,23 +5,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
+    "lint": "oxlint --deny-warnings src tests vite.config.ts",
+    "format": "prettier --write src tests index.html vite.config.ts .oxlintrc.json",
+    "format:check": "prettier --check src tests index.html vite.config.ts .oxlintrc.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
-    "test": "vitest run"
+    "test:ui": "node --test tests/desktop.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "lucide-react": "^0.562.0",
     "qrcode.react": "4.2.0",
-    "react": "^19",
-    "react-dom": "^19"
+    "react": "^19.2",
+    "react-dom": "^19.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@types/react": "^19.2",
+    "@types/react-dom": "^19.2",
     "@vitejs/plugin-react": "^5",
+    "oxlint": "1.99.0",
+    "playwright": "1.61.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9",
     "vite": "^7",

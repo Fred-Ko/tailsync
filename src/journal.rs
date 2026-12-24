@@ -10,7 +10,11 @@ use std::{collections::HashSet, path::Path};
 struct Cursor {
     volume: u64,
     next: u64,
+    #[cfg(target_os = "macos")]
+    #[serde(default)]
+    root_mtime: Option<(i64, i64)>,
 }
+
 pub(crate) fn reconcile(index: &mut Index, allow_replay: bool) -> Result<bool> {
     let prev: Option<String> = index
         .db
@@ -57,7 +61,9 @@ fn volume(root: &Path) -> Result<(usn_journal_rs::volume::Volume, std::path::Pat
     let s = s.strip_prefix(r"\\?\").unwrap_or(s);
     ensure!(s.as_bytes().get(1) == Some(&b':'), "not a local drive");
     Ok((
-        usn_journal_rs::volume::Volume::from_drive_letter(s.chars().next().unwrap())?,
+        usn_journal_rs::volume::Volume::from_drive_letter(
+            s.chars().next().context("empty drive path")?,
+        )?,
         s.into(),
     ))
 }
@@ -119,9 +125,11 @@ fn snapshot(root: &Path) -> Result<Cursor> {
     use std::os::unix::fs::MetadataExt;
     // SAFETY: a parameterless system call with no ownership or thread requirements.
     let next = unsafe { fsevent_stream::ffi::FSEventsGetCurrentEventId() };
+    let metadata = root.metadata()?;
     Ok(Cursor {
-        volume: root.metadata()?.dev(),
+        volume: metadata.dev(),
         next,
+        root_mtime: Some((metadata.mtime(), metadata.mtime_nsec())),
     })
 }
 #[cfg(target_os = "macos")]
@@ -130,6 +138,12 @@ fn changes(root: &Path, prev: Cursor, end: Cursor) -> Result<HashSet<String>> {
     use fsevent_stream::{ffi::*, flags::StreamFlags as Flags, stream::create_event_stream};
     use futures_util::StreamExt;
     use std::time::Duration;
+    // A recently paused root can change before its FSEvents records are
+    // visible. An empty or stale replay must not hide those additions.
+    ensure!(
+        prev.root_mtime.is_some() && prev.root_mtime == end.root_mtime,
+        "root changed since checkpoint"
+    );
     if prev.next == end.next {
         return Ok(HashSet::new());
     }

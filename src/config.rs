@@ -1,16 +1,18 @@
-use crate::{digest, network::Identity, paths::*};
+mod folders;
+
+use crate::{digest, network::Identity};
 use anyhow::{Context, Result, ensure};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     fs::{self, File},
-    io::Write,
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
 
 pub const PORT: u16 = 7445;
-#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
     #[default]
@@ -18,7 +20,8 @@ pub enum Mode {
     SendOnly,
     ReceiveOnly,
 }
-#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Profile {
     Eco,
@@ -26,6 +29,7 @@ pub enum Profile {
     #[default]
     Performance,
 }
+
 impl Profile {
     pub fn workers(&self) -> usize {
         let cores = std::thread::available_parallelism().map_or(2, usize::from);
@@ -35,14 +39,16 @@ impl Profile {
             Self::Performance => 8,
         })
     }
+
     pub fn delay(&self) -> u64 {
         match self {
             Self::Eco => 2000,
             Self::Balanced => 300,
-            Self::Performance => 100,
+            Self::Performance => 4,
         }
     }
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Peer {
     pub id: String,
@@ -52,11 +58,13 @@ pub struct Peer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<crate::Link>,
 }
+
 impl Peer {
     pub fn fingerprint(&self) -> Result<String> {
         Ok(digest(hex::decode(&self.cert)?))
     }
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Policy {
@@ -65,10 +73,12 @@ pub struct Policy {
     pub ignore: Vec<String>,
     pub paused: bool,
     pub auto_eco: bool,
+    pub review_deletions: bool,
     pub bandwidth_kib: u64,
     pub history_mib: u64,
     pub reserve_mib: u64,
 }
+
 impl Default for Policy {
     fn default() -> Self {
         Self {
@@ -77,20 +87,23 @@ impl Default for Policy {
             ignore: vec![".DS_Store".into(), "Thumbs.db".into(), "desktop.ini".into()],
             paused: false,
             auto_eco: false,
+            review_deletions: true,
             bandwidth_kib: 0,
             history_mib: 10240,
             reserve_mib: 256,
         }
     }
 }
+
 impl Policy {
     pub fn effective(&self) -> Profile {
         if self.auto_eco && crate::power::battery() {
             Profile::Eco
         } else {
-            self.profile.clone()
+            self.profile
         }
     }
+
     pub(crate) fn filter(&self) -> Result<GlobSet> {
         let mut b = GlobSetBuilder::new();
         ensure!(
@@ -120,6 +133,7 @@ impl Policy {
         Ok(b.build()?)
     }
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Folder {
     pub name: String,
@@ -128,6 +142,7 @@ pub struct Folder {
     pub peers: Vec<Peer>,
     pub policy: Policy,
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Settings {
     pub port: u16,
@@ -140,6 +155,7 @@ pub struct Settings {
     #[serde(default)]
     pub(crate) dismissed: Vec<String>,
 }
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -156,19 +172,22 @@ impl Default for Settings {
 #[derive(Clone, Debug)]
 pub struct Home(pub PathBuf);
 pub(crate) fn write_json<T: Serialize>(path: &Path, obj: &T) -> Result<()> {
-    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().context("missing parent")?)?;
+    let parent = path.parent().context("missing parent")?;
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
     serde_json::to_writer(&mut tmp, obj)?;
     tmp.as_file().sync_all()?;
     tmp.persist(path)?;
     #[cfg(unix)]
-    File::open(path.parent().unwrap())?.sync_all()?;
+    File::open(parent)?.sync_all()?;
     Ok(())
 }
+
 pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
     Ok(serde_json::from_reader(std::io::BufReader::new(
         File::open(path)?,
     ))?)
 }
+
 pub(crate) fn serial(p: &Path) -> Result<File> {
     let f = File::options()
         .create(true)
@@ -179,6 +198,7 @@ pub(crate) fn serial(p: &Path) -> Result<File> {
     f.lock()?;
     Ok(f)
 }
+
 pub(crate) fn lock(p: &Path) -> Result<File> {
     let f = File::options()
         .create(true)
@@ -190,6 +210,7 @@ pub(crate) fn lock(p: &Path) -> Result<File> {
         .context("TailSync is already running or state is busy")?;
     Ok(f)
 }
+
 impl Home {
     pub fn open(path: Option<PathBuf>) -> Result<Self> {
         let path = path
@@ -208,9 +229,11 @@ impl Home {
         fs::create_dir_all(&path)?;
         Ok(Self(fs::canonicalize(path)?))
     }
+
     pub fn fingerprint(&self) -> Result<String> {
         Ok(Identity::load(self)?.id())
     }
+
     pub fn settings(&self) -> Result<Settings> {
         let file = self.0.join("settings.json");
         if !file.try_exists()? {
@@ -218,6 +241,7 @@ impl Home {
         }
         read_json(&file)
     }
+
     pub fn update(&self, edit: impl FnOnce(&mut Settings) -> Result<()>) -> Result<()> {
         let _guard = serial(&self.0.join("settings.lock"))?;
         let mut s = self.settings()?;
@@ -229,133 +253,12 @@ impl Home {
         }
         write_json(&self.0.join("settings.json"), &s)
     }
-    pub fn add(&self, name: &str, root: &Path, policy: Policy) -> Result<Folder> {
-        self.register(name, root, policy, None)
-    }
-    pub fn register(
-        &self,
-        name: &str,
-        root: &Path,
-        policy: Policy,
-        peer: Option<Peer>,
-    ) -> Result<Folder> {
-        let mut result = None;
-        self.update(|s| {
-            self.insert_folder(s, name, root, policy, peer)?;
-            result = s.folders.last().cloned();
-            Ok(())
-        })?;
-        result.context("folder registration failed")
-    }
-    pub(crate) fn insert_folder(
-        &self,
-        s: &mut Settings,
-        name: &str,
-        root: &Path,
-        policy: Policy,
-        peer: Option<Peer>,
-    ) -> Result<()> {
-        let name = name.trim();
-        ensure!(
-            !name.is_empty() && name.len() <= 128 && !name.chars().any(char::is_control),
-            "invalid share name"
-        );
-        policy.filter()?;
-        let root = fs::canonicalize(root)?;
-        ensure!(
-            root.is_dir()
-                && root.parent().is_some()
-                && !self.0.starts_with(&root)
-                && !root.starts_with(&self.0),
-            "choose a separate data folder"
-        );
-        if let Some(p) = &peer {
-            s.inbox.retain(|r| r.share != name || r.device.id != p.id);
-        }
-        let mut folder = Folder {
-            name: name.into(),
-            root,
-            anchor: Uuid::new_v4().to_string(),
-            peers: peer.into_iter().collect(),
-            policy,
-        };
 
-        ensure!(
-            !s.folders.iter().any(|f| f.name == name
-                || f.root.starts_with(&folder.root)
-                || folder.root.starts_with(&f.root)),
-            "overlapping folder or duplicate name"
-        );
-        if let Some(pos) = s
-            .detached
-            .iter()
-            .position(|f| f.root == folder.root && f.name == folder.name)
-        {
-            let old = s.detached.remove(pos);
-            crate::index::verify_anchor(
-                &cap_std::fs::Dir::open_ambient_dir(&folder.root, cap_std::ambient_authority())?,
-                &old,
-            )?;
-            folder.anchor = old.anchor;
-            s.folders.push(folder);
-            return Ok(());
-        }
-        let private = folder.root.join(PRIVATE);
-        #[cfg(not(unix))]
-        let builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        builder
-            .create(&private)
-            .context("folder already managed or .tailsync exists")?;
-        let mut file = File::create_new(folder.root.join(MARKER))?;
-        file.write_all(folder.anchor.as_bytes())?;
-        file.sync_all()?;
-        s.folders.push(folder);
-        Ok(())
-    }
-    pub fn detach(&self, name: &str) -> Result<()> {
-        self.update(|s| {
-            let i = s
-                .folders
-                .iter()
-                .position(|f| f.name == name)
-                .context("unknown share")?;
-            let mut folder = s.folders.remove(i);
-            for peer in folder.peers.drain(..) {
-                s.forget(&peer);
-            }
-            s.detached.push(folder);
-            Ok(())
-        })
-    }
-    pub fn pair(&self, name: &str, id: &str, port: u16, expected: &str) -> Result<()> {
-        let peer = self.verified_peer(id, port, expected)?;
-        self.update(|s| {
-            s.inbox.retain(|r| r.share != name || r.device.id != id);
-            let f = s.folder_mut(name)?;
-            f.peers.retain(|p| p.id != id);
-            f.peers.push(peer);
-            Ok(())
-        })
-    }
-    pub fn verified_peer(&self, id: &str, port: u16, expected: &str) -> Result<Peer> {
-        let peer = crate::probe(id, port)?;
-        ensure!(
-            expected == peer.fingerprint()? && expected != self.fingerprint()?,
-            "fingerprint mismatch"
-        );
-        Ok(peer)
-    }
     pub(crate) fn db(&self, folder: &Folder) -> PathBuf {
         self.0.join(format!("{}.sqlite3", folder.anchor))
     }
 }
+
 impl Settings {
     pub fn folder_mut(&mut self, name: &str) -> Result<&mut Folder> {
         self.folders
@@ -363,6 +266,7 @@ impl Settings {
             .find(|f| f.name == name)
             .context("unknown share")
     }
+
     pub fn folder(&self, name: &str) -> Result<&Folder> {
         self.folders
             .iter()

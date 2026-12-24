@@ -1,17 +1,15 @@
-use crate::{Home, Peer, digest, read_json, serial, write_json};
-use anyhow::{Context, Result, bail, ensure};
-use rustls::{
-    ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned,
-    pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
-    server::WebPkiClientVerifier,
-};
+//! Tailscale 상태 조회, 기기 주소 확인과 연결 설정.
+mod identity;
+
+use crate::Peer;
+use anyhow::{Context, Result, ensure};
+pub(crate) use identity::Identity;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     io::{Read, Write},
     net::{IpAddr, SocketAddr, TcpStream},
     process::Command,
-    sync::Arc,
     time::Duration,
 };
 
@@ -32,6 +30,7 @@ pub struct Device {
     pub relay: String,
     pub last_seen: Option<String>,
 }
+
 impl Device {
     pub fn ip(&self) -> Result<IpAddr> {
         self.ips
@@ -47,6 +46,7 @@ impl Device {
             .context("no Tailscale address")
     }
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Tailnet {
@@ -56,6 +56,7 @@ pub struct Tailnet {
     #[serde(rename = "Peer")]
     pub peers: Option<BTreeMap<String, Device>>,
 }
+
 impl Tailnet {
     pub fn local_ip(&self) -> Result<IpAddr> {
         ensure!(
@@ -68,6 +69,7 @@ impl Tailnet {
             .context("Tailscale login required")?
             .ip()
     }
+
     pub fn peer(&self, id: &str) -> Result<&Device> {
         self.local_ip()?;
         self.peers
@@ -76,6 +78,7 @@ impl Tailnet {
             .context("unknown Tailscale peer")
     }
 }
+
 fn cli(args: &[&str]) -> Result<Vec<u8>> {
     #[cfg(windows)]
     let exe = std::env::var_os("ProgramFiles")
@@ -110,6 +113,7 @@ fn cli(args: &[&str]) -> Result<Vec<u8>> {
     );
     Ok(out.stdout)
 }
+
 pub fn discover() -> Result<Tailnet> {
     ensure!(
         std::env::var_os("TAILSYNC_OFFLINE").is_none(),
@@ -117,6 +121,7 @@ pub fn discover() -> Result<Tailnet> {
     );
     Ok(serde_json::from_slice(&cli(&["status", "--json"])?)?)
 }
+
 pub fn ping(id: &str) -> Result<String> {
     let ip = discover()?.peer(id)?.ip()?;
     Ok(String::from_utf8(cli(&[
@@ -128,6 +133,7 @@ pub fn ping(id: &str) -> Result<String> {
 }
 pub(crate) const HELLO: &[u8; 5] = b"TS01?";
 pub(crate) const SYNC: &[u8; 5] = b"TS01!";
+
 pub fn probe(id: &str, port: u16) -> Result<Peer> {
     let net = discover()?;
     let d = net.peer(id)?;
@@ -139,7 +145,7 @@ pub fn probe(id: &str, port: u16) -> Result<Peer> {
     ensure!((64..=4096).contains(&size), "invalid certificate size");
     let mut cert = vec![0; size];
     s.read_exact(&mut cert)?;
-    roots(&cert)?;
+    identity::roots(&cert)?;
     Ok(Peer {
         link: Some(crate::Link::new_offer()),
         id: id.into(),
@@ -148,6 +154,7 @@ pub fn probe(id: &str, port: u16) -> Result<Peer> {
         port,
     })
 }
+
 pub(crate) fn configure(socket: &TcpStream) -> Result<()> {
     // Winsock inherits non-blocking mode from the listening socket. Session
     // workers use bounded blocking reads during the preface and TLS handshake.
@@ -157,113 +164,13 @@ pub(crate) fn configure(socket: &TcpStream) -> Result<()> {
     socket.set_write_timeout(Some(Duration::from_secs(30)))?;
     Ok(())
 }
+
 pub(crate) fn connect(addr: SocketAddr) -> Result<TcpStream> {
     let socket = TcpStream::connect_timeout(&addr, Duration::from_secs(3))?;
     configure(&socket)?;
     Ok(socket)
 }
-#[derive(Serialize, Deserialize)]
-pub(crate) struct Identity {
-    pub cert: Vec<u8>,
-    #[cfg_attr(any(windows, target_os = "macos"), serde(skip))]
-    key: Vec<u8>,
-}
-// ring keeps the binary deployable on all supported cross targets.
-#[allow(deprecated)]
-fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
-}
-impl Identity {
-    pub fn new() -> Result<Self> {
-        let pair = rcgen::generate_simple_self_signed(vec!["tailsync.local".to_string()])?;
-        Ok(Self {
-            cert: pair.cert.der().to_vec(),
-            key: pair.signing_key.serialize_der(),
-        })
-    }
-    pub fn load(home: &Home) -> Result<Self> {
-        let _guard = serial(&home.0.join("identity.lock"))?;
-        let file = home.0.join("identity.json");
-        #[cfg(any(windows, target_os = "macos"))]
-        let entry = keyring::Entry::new(
-            "io.tailsync.device",
-            &digest(home.0.to_string_lossy().as_bytes()),
-        )?;
-        if !file.try_exists()? {
-            ensure!(
-                home.settings()?.folders.iter().all(|f| f.peers.is_empty()),
-                "missing paired device key"
-            );
-            let identity = Self::new()?;
-            #[cfg(any(windows, target_os = "macos"))]
-            entry.set_secret(&identity.key)?;
-            write_json(&file, &identity)?;
-            return Ok(identity);
-        }
-        #[allow(unused_mut)]
-        let mut identity: Self = read_json(&file)?;
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            identity.key = entry.get_secret()?;
-        }
-        Ok(identity)
-    }
-    pub fn id(&self) -> String {
-        digest(&self.cert)
-    }
-    fn chain(&self) -> Vec<CertificateDer<'static>> {
-        vec![self.cert.clone().into()]
-    }
-    fn private(&self) -> PrivateKeyDer<'static> {
-        PrivatePkcs8KeyDer::from(self.key.clone()).into()
-    }
-    pub fn client(
-        &self,
-        mut socket: TcpStream,
-        peer: &[u8],
-    ) -> Result<StreamOwned<ClientConnection, TcpStream>> {
-        let config = ClientConfig::builder_with_provider(provider())
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots(peer)?)
-            .with_client_auth_cert(self.chain(), self.private())?;
-        let mut conn = ClientConnection::new(Arc::new(config), "tailsync.local".try_into()?)?;
-        while conn.is_handshaking() {
-            conn.complete_io(&mut socket)?;
-        }
-        pin(conn.peer_certificates(), peer)?;
-        Ok(StreamOwned::new(conn, socket))
-    }
-    pub fn server(
-        &self,
-        mut socket: TcpStream,
-        peer: &[u8],
-    ) -> Result<StreamOwned<ServerConnection, TcpStream>> {
-        let verifier =
-            WebPkiClientVerifier::builder_with_provider(Arc::new(roots(peer)?), provider())
-                .build()?;
-        let config = ServerConfig::builder_with_provider(provider())
-            .with_safe_default_protocol_versions()?
-            .with_client_cert_verifier(verifier)
-            .with_single_cert(self.chain(), self.private())?;
-        let mut conn = ServerConnection::new(Arc::new(config))?;
-        while conn.is_handshaking() {
-            conn.complete_io(&mut socket)?;
-        }
-        pin(conn.peer_certificates(), peer)?;
-        Ok(StreamOwned::new(conn, socket))
-    }
-}
-fn roots(cert: &[u8]) -> Result<RootCertStore> {
-    let mut roots = RootCertStore::empty();
-    roots.add(CertificateDer::from(cert))?;
-    Ok(roots)
-}
-fn pin(chain: Option<&[CertificateDer<'_>]>, peer: &[u8]) -> Result<()> {
-    match chain {
-        Some([leaf]) if leaf.as_ref() == peer => Ok(()),
-        _ => bail!("unapproved certificate"),
-    }
-}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +192,7 @@ mod tests {
             assert_eq!(device.ip().is_ok(), ok, "{s}");
         }
     }
+
     #[test]
     fn accepted_socket_waits_for_delayed_preface() -> Result<()> {
         let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
@@ -305,6 +213,7 @@ mod tests {
             Ok(())
         })
     }
+
     #[test]
     fn unpaired_tls_client_cannot_send() -> Result<()> {
         let server = Identity::new()?;

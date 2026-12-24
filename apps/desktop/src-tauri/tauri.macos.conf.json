@@ -5,22 +5,20 @@
       {
         "label": "main",
         "title": "TailSync",
-        "width": 500,
-        "height": 532,
+        "width": 1120,
+        "height": 740,
         "minWidth": 462,
         "minHeight": 420,
         "center": true,
-        "maxWidth": 860,
-        "maxHeight": 1100,
         "decorations": true,
         "shadow": true,
-        "backgroundColor": "#121316",
-        "maximizable": false,
+        "backgroundColor": "#302925",
+        "maximizable": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": {
           "x": 15,
-          "y": 16
+          "y": 19
         }
       }
     ]

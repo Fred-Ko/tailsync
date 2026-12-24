@@ -1,22 +1,31 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import {
+  compatibleModes,
   defaults,
+  isValidPort,
+  remotePort,
+  type ShareRequest,
   fingerprintLines,
   hubState,
   indexLabel,
   onlineDeviceIds,
   sample,
+  statusInterval,
   sharesByDevice,
   sortedDevices,
   versionKind,
   type Data,
+  type Folder,
   type Device,
   type Status,
   type Tab,
 } from './model'
-import { Hub, Identity } from './Hub'
-import { Transfers, Network } from './Panels'
+import { Desktop } from './app/App'
+import { useNavigation, type View } from './app/useNavigation'
+import { usePreferences } from './app/usePreferences'
+import { useActions } from './app/useActions'
+import { Identity } from './home/Identity'
 
 const t = (_: string, en: string) => en
 const device = (name: string, online = true): Device => ({
@@ -30,7 +39,11 @@ const device = (name: string, online = true): Device => ({
   Relay: '',
   LastSeen: null,
 })
-const makeState = (): Data => ({
+type TestData = Data & {
+  states: [Status, ...Status[]]
+  settings: { folders: [Folder, ...Folder[]] }
+}
+const makeState = (): TestData => ({
   identity: 'abc123ef'.repeat(8),
   settings: {
     paused: false,
@@ -63,28 +76,52 @@ const makeState = (): Data => ({
   ],
 })
 const noop = () => {}
-function html(data: Data, tab: Tab = 'folders', copied = false) {
-  return renderToStaticMarkup(
-    <Hub
-      {...{
-        t,
-        data,
-        tab,
-        copied,
-        rate: { up: 0, down: 0 },
-        go: noop,
-        edit: noop,
-        history: noop,
-        approve: noop,
-        choose: noop,
-        pause: noop,
-        refresh: noop,
-        copy: noop,
-        open: noop,
-      }}
-    />,
+function Scenario({ data, view, copied }: { data: Data; view: View; copied: boolean }) {
+  const actions = useActions()
+  const prefs = usePreferences(actions.fail)
+  const navigation = useNavigation(actions.fail, { view })
+  return (
+    <Desktop
+      data={data}
+      navigation={navigation}
+      prefs={{ ...prefs, t, ko: false }}
+      actions={{ ...actions, notice: copied ? 'Fingerprint copied.' : '' }}
+      rates={[]}
+      offline={false}
+      refresh={async () => {}}
+      reload={noop}
+      retry={noop}
+    />
   )
 }
+function html(data: Data, tab: Tab | View = 'folders', copied = false) {
+  return renderToStaticMarkup(
+    <Scenario data={data} view={tab === 'folders' ? 'home' : tab} copied={copied} />,
+  )
+}
+it('shows live scan counts and restores idle polling when work finishes', () => {
+  const data = makeState()
+  expect(statusInterval(data)).toBe(1000)
+  data.states[0].scanning = true
+  expect(statusInterval(data)).toBeLessThanOrEqual(250)
+  expect(html(data)).toContain('2 items scanned')
+  data.states[0].scanning = false
+  data.states[0].active = 1
+  expect(statusInterval(data)).toBeLessThanOrEqual(250)
+  data.states[0].active = 0
+  expect(statusInterval(data)).toBe(1000)
+})
+it('shows batch progress when duplicate files need no network payload', () => {
+  const data = makeState()
+  Object.assign(data.states[0], { active: 1, completed: 517, reused: 2097152 })
+  expect(html(data)).toContain('517 items processed')
+  const traffic = html(data, 'traffic')
+  expect(traffic).toContain('517 items processed')
+  expect(traffic).toContain('Reused')
+  expect(traffic).toContain('2.1 MB')
+  data.states[0].transfers = [{ path: 'next', send: true, total: 10000, done: 1234 }]
+  expect(html(data)).toContain('12.3%')
+})
 it('separates folder actions and the device list without exposing private state', () => {
   const d = makeState()
   const home = html(d)
@@ -105,16 +142,14 @@ it('separates folder actions and the device list without exposing private state'
   expect(sharesByDevice(d.settings.folders).get('Studio')).toBe(1)
 })
 it('offers onboarding with no folders and no Tailscale identity', () => {
-  const data = makeState()
+  const data: Data = makeState()
   data.settings.folders = []
   data.states = []
   data.network = { BackendState: 'NeedsLogin' }
-  expect(html(data)).toContain('Choose folder')
+  expect(html(data)).toContain('Choose a folder')
   expect(html(data, 'devices')).toContain('Check network')
   expect(hubState(t, data, false).label).toBe('Offline')
-  expect(renderToStaticMarkup(<Network {...{ data, t, refresh: noop }} />)).toContain(
-    'Check Tailscale',
-  )
+  expect(html(data, 'network')).toContain('Check Tailscale')
 })
 it('keeps the full fingerprint available for out-of-band verification', () => {
   const data = makeState()
@@ -149,22 +184,19 @@ it('distinguishes pause from an empty folder and provides resume', () => {
   expect(indexLabel(d, t)).toContain('Paused')
   expect(html(d)).toContain('Resume all')
   expect(html(d)).not.toContain('0 files')
-  expect(renderToStaticMarkup(<Transfers data={d} t={t} rates={[]} />)).toContain(
-    'All folders are paused',
-  )
+  expect(html(d, 'traffic')).toContain('All folders are paused')
 })
 it('tracks counters across reordering, removals and restarts', () => {
   const first = makeState(),
     second = makeState()
-  first.states.push({ ...first.states[0], name: 'Projects', sent: 450, received: 40 })
-  second.states.unshift({ ...first.states[1], sent: 500, received: 50 } as Status)
+  const projects = { ...first.states[0], name: 'Projects', sent: 450, received: 40 }
+  first.states.push(projects)
+  second.states.unshift({ ...projects, sent: 500, received: 50 })
   second.states.push({ ...first.states[0], name: 'NEW', sent: 999999 })
   expect(sample(first, second, 500)).toEqual({ up: 100, down: 20 })
   expect(versionKind('conflict-edit', t)).toBe('Edit conflict')
 })
 
-import { InvitationBanner, Requests } from './Requests'
-import { compatibleModes, type ShareRequest } from './model'
 const request: ShareRequest = {
   id: 'private-ticket',
   share: 'test',
@@ -174,24 +206,21 @@ const request: ShareRequest = {
   fingerprint: 'aaaaaaaa'.repeat(8),
 }
 it('shows a visible invitation to an unconfigured receiver without leaking the ticket', () => {
-  const data = makeState()
+  const data: Data = makeState()
   data.settings.inbox = [request]
   data.settings.folders = []
   data.states = []
   expect(hubState(t, data, false).view).toBe('requests')
   expect(html(data)).toContain('View requests')
   expect(html(data)).not.toContain('Add your first folder')
-  const banner = renderToStaticMarkup(
-    <InvitationBanner requests={[request]} t={t} onClick={noop} />,
-  )
+  const banner = html(data)
   expect(banner).toContain('fedora')
   expect(banner).toContain('test')
   expect(banner).not.toContain(request.id)
-  const view = renderToStaticMarkup(<Requests data={data} t={t} done={noop} />)
-  expect(view).toContain('Choose a folder')
+  const view = html(data, 'requests')
+  expect(view).toContain('Review request')
   expect(view).toContain('Decline')
-  expect(view).toContain('Accept share')
-  expect(view).toMatch(/class="primary" disabled/)
+  expect(view).not.toContain('Accept share')
   expect(view).not.toContain('private-ticket')
 })
 it('distinguishes pending and declined requests from network and sync success', () => {
@@ -211,10 +240,78 @@ it('distinguishes pending and declined requests from network and sync success', 
 it('requires compatible directions and explicit review for existing shares', () => {
   const data = makeState()
   data.settings.inbox = [{ ...request, share: 'Camera Roll', mode: 'send-only' }]
-  const view = renderToStaticMarkup(<Requests data={data} t={t} done={noop} />)
+  const view = html(data, 'requests')
   expect(view).toContain('existing folder')
   expect(view).toContain('incompatible')
-  expect(view).toMatch(/class="primary" disabled/)
+  expect(view).not.toContain('Accept share')
   expect(compatibleModes('send-only')).toEqual(['receive-only'])
   expect(compatibleModes('receive-only')).not.toContain('receive-only')
+})
+
+it('모든 포트 입력란은 같은 정수 범위와 상대 기기 설정을 사용한다', () => {
+  expect([1, 7445, 65535].every(isValidPort)).toBe(true)
+  expect([NaN, Infinity, -1, 0, 7445.5, 65536].some(isValidPort)).toBe(false)
+  const data = makeState()
+  data.settings.folders[0].peers = [{ id: 'other', port: 8123, name: '상대' }]
+  expect(remotePort(data, 'new')).toBe(7445)
+  expect(remotePort(data, 'other')).toBe(8123)
+})
+
+it('상태 목록이 섞이거나 일부 누락돼도 다른 폴더에 삭제 승인 동작을 표시하지 않는다', () => {
+  const data = makeState()
+  const original = data.states[0]
+  data.states[0] = {
+    ...original,
+    name: 'Unrelated',
+    summary: {
+      ...original.summary,
+      review: { reason: 'deletion', token: 'test-only', count: 3, sample: ['unexpected'] },
+    },
+  }
+  expect(html(data)).toContain('Waiting for status')
+  expect(html(data)).not.toContain('Review and approve')
+  expect(html(data)).not.toContain('unexpected')
+  data.states.push(original)
+  expect(html(data)).toContain('Up to date')
+  expect(html(data)).not.toContain('unexpected')
+  data.settings.folders[0].policy = { ...defaults, paused: true }
+  const page = html(data, 'traffic')
+  expect(page).toContain('Camera Roll')
+  expect(page).toContain('Paused')
+})
+
+it('5GB 중복 복사는 추가 본문 없이 진행률을 표시하고 완료 후에도 재사용량을 유지한다', () => {
+  const data = makeState()
+  const status = data.states[0]
+  const copies = 2500
+  const bytes = 2_000_000
+  status.active = 1
+  status.sent = 0
+  status.received = 0
+  for (const completed of [25, 1250, 2475]) {
+    status.completed = completed
+    status.reused = completed * bytes
+    status.summary.pending = copies - completed
+    const view = html(data, 'traffic')
+    expect(view).toContain('Reusing content')
+    expect(view).toContain(`value="${(completed / copies) * 100}"`)
+    expect(view).not.toContain('Sync complete')
+  }
+  status.active = 0
+  status.completed = 0
+  status.summary.pending = 0
+  status.sent = 1234
+  status.last_transfer = {
+    send: false,
+    completed: copies,
+    payload: 0,
+    reused: copies * bytes,
+    resumed: 0,
+    time: 1,
+  }
+  const completed = html(data, 'traffic')
+  expect(completed).toContain('Sync complete')
+  expect(completed).toContain('100%')
+  expect(completed).toContain('5 GB')
+  expect(completed.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain('File payload 0 B')
 })

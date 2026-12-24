@@ -1,0 +1,357 @@
+button {
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  min-height: var(--spacing-ts-size-control);
+  background: var(--color-ts-raised);
+  border-radius: var(--radius-ts-radius-control);
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button .lucide,
+.navItem .lucide,
+.keyline .lucide,
+.row .lucide,
+.fileLine .lucide {
+  width: 18px;
+  height: 18px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary {
+  background: var(--color-ts-accent);
+  color: var(--color-ts-on-accent);
+}
+button.destructive {
+  background: var(--color-ts-danger);
+  color: var(--on-bad);
+}
+button.icon,
+button.link,
+button.fileLine {
+  background: none;
+  padding: 0;
+  font-weight: 400;
+  min-height: 0;
+}
+button.icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+button.link {
+  color: var(--color-ts-muted);
+}
+button:not(:disabled):hover {
+  filter: brightness(1.09);
+}
+button:not(:disabled):active {
+  filter: brightness(0.88);
+}
+button.icon:hover,
+.toolbar button:not(.lights button):hover,
+.jump button:hover,
+.navItem:not([aria-current]):hover,
+.machine:hover,
+.fileLine:hover {
+  background: color-mix(in srgb, var(--color-ts-text) 7%, transparent);
+}
+button.link:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--color-ts-focus);
+  outline-offset: 2px;
+}
+input,
+select,
+textarea,
+.input {
+  background: var(--color-ts-sidebar);
+  border: 1px solid var(--color-ts-line);
+  border-radius: var(--radius-ts-radius-control);
+  padding: 4px 10px;
+  min-height: var(--spacing-ts-size-control);
+  height: var(--spacing-ts-size-control);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  text-align: left;
+  width: 100%;
+  max-width: 100%;
+  appearance: none;
+}
+textarea {
+  height: auto;
+  resize: vertical;
+}
+input::placeholder {
+  color: var(--color-ts-muted);
+}
+select {
+  cursor: pointer;
+  padding-right: 30px;
+}
+.select {
+  display: block;
+  position: relative;
+}
+.select .lucide {
+  position: absolute;
+  right: 10px;
+  top: 7px;
+  pointer-events: none;
+  color: var(--color-ts-muted);
+}
+.field > span:first-child,
+.keyline > span:first-child {
+  width: 110px;
+  flex: none;
+  color: var(--color-ts-muted);
+}
+.field > :nth-child(2) {
+  width: 340px;
+  max-width: calc(100% - 122px);
+}
+.field .input {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.keyline {
+  min-height: 25px;
+}
+.keyline strong {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.check {
+  gap: 8px;
+  cursor: pointer;
+}
+input[type='checkbox'] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  flex: none;
+  cursor: pointer;
+  padding: 0;
+  border: 1px solid var(--color-ts-muted);
+  border-radius: 4px;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+input[type='checkbox']:checked {
+  background: var(--color-ts-accent);
+  border-color: var(--color-ts-accent);
+}
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  border: solid var(--color-ts-on-accent);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.banner {
+  padding: 12px 14px;
+  font-weight: 600;
+  border-radius: 7px;
+  background: var(--color-ts-surface);
+  overflow-wrap: anywhere;
+}
+.banner.info {
+  color: var(--color-ts-text);
+}
+.banner span {
+  user-select: text;
+}
+.fileLine {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--spacing-ts-space-md);
+  min-height: 25px;
+  text-align: left;
+}
+button.fileLine {
+  min-height: 25px;
+  gap: var(--spacing-ts-space-md);
+}
+.fileLine .grow {
+  font-weight: 500;
+}
+.fileLine .lucide {
+  color: var(--color-ts-muted);
+}
+.fileLine .accent,
+.fileLine .bad,
+.fileLine .ok {
+  font-size: 13px;
+}
+.fileLine.chosen {
+  background: var(--color-ts-selected);
+}
+.fingerprint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--color-ts-sidebar);
+  padding: 12px 16px;
+  border-radius: var(--radius-ts-radius-control);
+}
+.fingerprint code {
+  line-height: 23px;
+}
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.meter b {
+  color: var(--color-ts-syncing);
+}
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-ts-track);
+  accent-color: var(--color-ts-syncing);
+}
+progress::-webkit-progress-bar {
+  background: var(--color-ts-track);
+}
+progress::-webkit-progress-value {
+  background: var(--color-ts-syncing);
+  border-radius: 3px;
+}
+progress:indeterminate {
+  background: linear-gradient(
+    90deg,
+    var(--color-ts-track) 25%,
+    var(--color-ts-syncing) 50%,
+    var(--color-ts-track) 75%
+  );
+  background-size: 200% 100%;
+  animation: scan 1.5s infinite;
+}
+progress:indeterminate::-webkit-progress-bar {
+  background: none;
+}
+@keyframes scan {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate {
+    animation: none;
+  }
+}
+dialog {
+  background: var(--color-ts-canvas);
+  color: var(--color-ts-text);
+  border: 1px solid var(--color-ts-line);
+  padding: 22px;
+  max-width: min(440px, 90vw);
+  border-radius: var(--radius-ts-radius-window);
+  box-shadow: 0 10px 50px #0006;
+}
+dialog::backdrop {
+  background: #0006;
+}
+.confirm p {
+  margin: 14px 0 20px;
+  white-space: pre-line;
+}
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.identity svg:first-child {
+  max-height: 140px;
+}
+.identity p {
+  color: var(--color-ts-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+@media (max-width: 510px) {
+  .field > span:first-child,
+  .keyline > span:first-child {
+    width: 94px;
+  }
+  .field > :nth-child(2) {
+    max-width: calc(100% - 106px);
+  }
+  .actions {
+    gap: 7px;
+  }
+  .actions button {
+    padding-inline: 10px;
+  }
+}
+button.primary:disabled,
+button.destructive:disabled {
+  background: var(--color-ts-surface);
+  color: var(--color-ts-disabled);
+  opacity: 1;
+}
+:root:not([data-theme='slate'], [data-theme='light']) button.primary:not(:disabled):hover {
+  background: var(--color-ts-hover);
+  filter: none;
+}
+:root:not([data-theme='slate'], [data-theme='light']) button.primary:not(:disabled):active {
+  background: var(--color-ts-pressed);
+  filter: none;
+}
+
+.folderActions {
+  flex-wrap: wrap;
+}
+button.removeFolder {
+  color: var(--color-ts-danger);
+  background: transparent;
+}
+.folderActions .removeFolder {
+  margin-left: auto;
+}
+button.removeFolder:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ts-danger) 10%, transparent);
+}
+.navTitle .icon:has(.lucide-minus):hover {
+  color: var(--color-ts-danger);
+}
+
+button.openDirectory {
+  flex: none;
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.openDirectory .lucide {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 510px) {
+  .folderTitle .openDirectory span {
+    display: none;
+  }
+}

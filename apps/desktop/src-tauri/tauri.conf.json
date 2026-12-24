@@ -20,17 +20,15 @@
       {
         "label": "main",
         "title": "TailSync",
-        "width": 460,
-        "height": 532,
+        "width": 1120,
+        "height": 740,
         "minWidth": 410,
         "minHeight": 420,
         "center": true,
-        "maxWidth": 860,
-        "maxHeight": 1100,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#121316",
-        "maximizable": false
+        "backgroundColor": "#302925",
+        "maximizable": true
       }
     ],
     "security": {

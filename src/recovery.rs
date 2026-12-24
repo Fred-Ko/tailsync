@@ -19,6 +19,7 @@ fn check(db: &Connection, id: &str, anchor: &str) -> Result<()> {
     }
     Ok(())
 }
+
 fn snapshot(src: &Connection, target: &Path, id: &str, anchor: &str) -> Result<()> {
     let file = tempfile::NamedTempFile::new_in(target.parent().context("database directory")?)?;
     {
@@ -33,10 +34,12 @@ fn snapshot(src: &Connection, target: &Path, id: &str, anchor: &str) -> Result<(
     file.persist(target)?;
     Ok(())
 }
+
 impl Home {
     fn backup_path(&self, f: &Folder) -> PathBuf {
         self.db(f).with_extension("backup")
     }
+
     pub(crate) fn checkpoint(&self, f: &Folder, id: &str) -> Result<()> {
         let path = self.db(f);
         ensure!(
@@ -50,6 +53,7 @@ impl Home {
         let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         snapshot(&db, &self.backup_path(f), id, &f.anchor)
     }
+
     pub fn backup(&self, name: &str) -> Result<PathBuf> {
         let s = self.settings()?;
         let f = s.folder(name)?;
@@ -57,6 +61,7 @@ impl Home {
         self.checkpoint(f, &self.fingerprint()?)?;
         Ok(self.backup_path(f))
     }
+
     pub fn repair(&self, name: &str) -> Result<PathBuf> {
         let _guard = lock(&self.0.join("engine.lock"))?;
         let _copy = crate::config::serial(&self.0.join("backup.lock"))?;
@@ -74,14 +79,23 @@ impl Home {
         snapshot(&src, &staged, &id, &f.anchor)?;
         {
             let db = Connection::open(&staged)?;
-            db.execute_batch("BEGIN; DELETE FROM cursors; DELETE FROM meta WHERE key='checkpoint'; INSERT OR REPLACE INTO meta VALUES('recovered','1'); COMMIT;")?;
+            db.execute_batch(
+                "BEGIN;
+                 DELETE FROM cursors;
+                 DELETE FROM meta WHERE key = 'checkpoint';
+                 INSERT OR REPLACE INTO meta VALUES('recovered', '1');
+                 COMMIT;",
+            )?;
         }
         for suffix in ["", "-wal", "-shm", "-journal"] {
             let mut old = path.clone().into_os_string();
             old.push(suffix);
             let old = PathBuf::from(old);
             if old.try_exists()? {
-                fs::rename(&old, saved.join(old.file_name().unwrap()))?;
+                fs::rename(
+                    &old,
+                    saved.join(old.file_name().context("missing index filename")?),
+                )?;
             }
         }
         fs::rename(staged, &path)?;
@@ -128,11 +142,11 @@ mod tests {
         let mut after = open()?;
         after.scan(None, false)?;
         assert_eq!(after.summary()?.files, 1);
-        assert!(after.page("peer", 0).is_err());
+        assert!(after.page("peer", 0, None).is_err());
         let review = after.review.clone().unwrap();
         assert_eq!(review.reason, "recovery");
         after.approve(&review.token)?;
-        assert_eq!(after.page("peer", 0)?.0.len(), 1);
+        assert_eq!(after.page("peer", 0, None)?.0.len(), 1);
         Ok(())
     }
 }

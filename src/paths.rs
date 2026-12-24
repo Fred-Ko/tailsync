@@ -1,8 +1,9 @@
 use anyhow::{Context, Result, bail, ensure};
 use cap_std::fs::{Dir, Metadata};
 use std::{
-    io::ErrorKind,
+    io::{self, ErrorKind, Read},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
 };
 use unicode_normalization::UnicodeNormalization;
 
@@ -34,9 +35,8 @@ pub fn validate(path: &str) -> Result<()> {
             "unsafe or unsupported name: {part:?}"
         );
         let stem = part
-            .split('.')
-            .next()
-            .unwrap()
+            .split_once('.')
+            .map_or(part, |(stem, _)| stem)
             .trim_end()
             .to_ascii_uppercase();
         let port = stem
@@ -52,12 +52,14 @@ pub fn validate(path: &str) -> Result<()> {
     }
     Ok(())
 }
+
 pub fn relative(path: &Path) -> Result<String> {
     let s = path.to_str().context("file name is not UTF-8")?;
     #[cfg(windows)]
     let s = s.replace('\\', "/");
     Ok(s.to_string())
 }
+
 pub fn is_link(m: &Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -67,6 +69,18 @@ pub fn is_link(m: &Metadata) -> bool {
         }
     }
     m.is_symlink()
+}
+
+/// Poll the existing cancellation flag between disk reads, including while
+/// BLAKE3 drives the read loop. Interrupted is retried by read_to_end.
+pub(crate) struct CheckedReader<'a, R>(pub R, pub Option<&'a AtomicBool>);
+impl<R: Read> Read for CheckedReader<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.1.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Err(io::Error::other("파일 처리가 중지됐습니다"));
+        }
+        self.0.read(buf)
+    }
 }
 
 /// Check every component, including intermediate symlinks and Windows junctions.
@@ -90,6 +104,7 @@ pub fn inspect(dir: &Dir, path: &str) -> Result<Option<Metadata>> {
     }
     bail!("invalid empty path")
 }
+
 pub fn stamp(m: &Metadata) -> Result<i64> {
     Ok(m.modified()?
         .into_std()
@@ -99,6 +114,7 @@ pub fn stamp(m: &Metadata) -> Result<i64> {
             |d| d.as_nanos() as i64,
         ))
 }
+
 pub fn ensure_parent(dir: &Dir, path: &str) -> Result<()> {
     if let Some((parent, _)) = path.rsplit_once('/') {
         if inspect(dir, parent)?.is_none() {

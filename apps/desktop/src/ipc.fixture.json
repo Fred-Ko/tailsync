@@ -1,0 +1,273 @@
+{
+  "requests": {
+    "start": {
+      "type": "start"
+    },
+    "locale": {
+      "type": "locale",
+      "ko": true
+    },
+    "channel": {
+      "type": "channel"
+    },
+    "add": {
+      "type": "add",
+      "name": "자료",
+      "root": "test",
+      "pairing": {
+        "id": "peer",
+        "port": 7445,
+        "fingerprint": "sample"
+      },
+      "policy": {
+        "mode": "two-way",
+        "profile": "performance",
+        "auto_eco": false,
+        "review_deletions": true,
+        "ignore": [".DS_Store", "Thumbs.db", "desktop.ini"],
+        "paused": false,
+        "bandwidth_kib": 0,
+        "history_mib": 10240,
+        "reserve_mib": 256
+      }
+    },
+    "policy": {
+      "type": "policy",
+      "name": "자료",
+      "policy": {
+        "mode": "two-way",
+        "profile": "performance",
+        "auto_eco": false,
+        "review_deletions": true,
+        "ignore": [".DS_Store", "Thumbs.db", "desktop.ini"],
+        "paused": false,
+        "bandwidth_kib": 0,
+        "history_mib": 10240,
+        "reserve_mib": 256
+      }
+    },
+    "pair": {
+      "type": "pair",
+      "name": "자료",
+      "id": "peer",
+      "port": 7445,
+      "fingerprint": "sample"
+    },
+    "revoke": {
+      "type": "revoke",
+      "name": "자료",
+      "id": "peer"
+    },
+    "ping": {
+      "type": "ping",
+      "id": "peer"
+    },
+    "probe": {
+      "type": "probe",
+      "id": "peer",
+      "port": 7445
+    },
+    "pause": {
+      "type": "pause",
+      "paused": true
+    },
+    "port": {
+      "type": "port",
+      "port": 7445
+    },
+    "open": {
+      "type": "open",
+      "name": "자료"
+    },
+    "tree": {
+      "type": "tree",
+      "root": "test",
+      "under": "docs"
+    },
+    "deletion_review": {
+      "type": "deletion_review",
+      "name": "자료",
+      "anchor": "folder-id",
+      "enabled": false
+    },
+    "remove": {
+      "type": "remove",
+      "anchor": "folder-id",
+      "name": "자료"
+    },
+    "autostart": {
+      "type": "autostart",
+      "enable": true
+    },
+    "status": {
+      "type": "engine",
+      "action": {
+        "op": "status"
+      }
+    },
+    "requests": {
+      "type": "engine",
+      "action": {
+        "op": "requests"
+      }
+    },
+    "stop": {
+      "type": "engine",
+      "action": {
+        "op": "stop"
+      }
+    },
+    "reload": {
+      "type": "engine",
+      "action": {
+        "op": "reload"
+      }
+    },
+    "accept_share": {
+      "type": "engine",
+      "action": {
+        "op": "accept_share",
+        "id": "request",
+        "fingerprint": "sample",
+        "mode": "receive-only",
+        "path": "test",
+        "existing": null
+      }
+    },
+    "decline_share": {
+      "type": "engine",
+      "action": {
+        "op": "decline_share",
+        "id": "request"
+      }
+    },
+    "resend_share": {
+      "type": "engine",
+      "action": {
+        "op": "resend_share",
+        "name": "자료",
+        "device": "peer"
+      }
+    },
+    "scan": {
+      "type": "engine",
+      "action": {
+        "op": "scan",
+        "name": "자료",
+        "verify": true
+      }
+    },
+    "approve": {
+      "type": "engine",
+      "action": {
+        "op": "approve",
+        "name": "자료",
+        "token": "test-only"
+      }
+    },
+    "history": {
+      "type": "engine",
+      "action": {
+        "op": "history",
+        "name": "자료",
+        "conflicts": false,
+        "offset": 0
+      }
+    },
+    "compare": {
+      "type": "engine",
+      "action": {
+        "op": "compare",
+        "name": "자료",
+        "id": "version"
+      }
+    },
+    "restore": {
+      "type": "engine",
+      "action": {
+        "op": "restore",
+        "name": "자료",
+        "id": "version",
+        "keep": false
+      }
+    },
+    "browse": {
+      "type": "browse",
+      "name": "자료",
+      "under": "src",
+      "query": "",
+      "after": null,
+      "descending": false
+    },
+    "show_directory": {
+      "type": "show_directory",
+      "name": "자료",
+      "under": "src"
+    },
+    "history_bytes": {
+      "type": "history_bytes",
+      "name": "자료"
+    },
+    "file_history": {
+      "type": "engine",
+      "action": {
+        "op": "file_history",
+        "name": "자료",
+        "path": "docs/a.txt",
+        "offset": 0
+      }
+    }
+  },
+  "snapshot": {
+    "identity": "demo",
+    "settings": {
+      "port": 7445,
+      "paused": false,
+      "folders": [],
+      "detached": [],
+      "inbox": [],
+      "dismissed": []
+    },
+    "network": {
+      "BackendState": "",
+      "Self": null,
+      "Peer": null
+    },
+    "error": null,
+    "states": [
+      {
+        "name": "자료",
+        "summary": {
+          "files": 0,
+          "bytes": 0,
+          "tombstones": 0,
+          "pending": 0,
+          "conflicts": 0,
+          "revision": 0,
+          "scanned": 0,
+          "hashed": 0,
+          "review": null
+        },
+        "error": null,
+        "watching": false,
+        "scanning": false,
+        "replayed": false,
+        "sent": 0,
+        "received": 0,
+        "completed": 12,
+        "reused": 34,
+        "active": 1,
+        "transfers": [
+          {
+            "path": "item",
+            "send": false,
+            "total": 100,
+            "done": 60
+          }
+        ],
+        "recent": [],
+        "peers": {}
+      }
+    ]
+  }
+}

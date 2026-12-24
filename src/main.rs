@@ -1,7 +1,9 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+mod dispatch;
+
 use anyhow::Result;
-use serde_json::{Value, json};
 use std::path::PathBuf;
-use tailsync::*;
 use usage_rs::{Args, Cli, Subcommands};
 
 /// TailSync · private peer-to-peer folder replication over Tailscale
@@ -215,116 +217,11 @@ struct BenchArgs {
     #[usage(long)]
     directory: Option<PathBuf>,
 }
+
 fn main() -> Result<()> {
-    let a = App::parse();
-    let value = match a.command {
-        Command::Bench(b) => json!(benchmark(
-            b.directory,
-            b.count,
-            b.size,
-            b.changed,
-            b.cut,
-            b.index_only
-        )?),
-        Command::Devices(_) => json!(discover()?),
-        Command::Ping(p) => json!(ping(&p.device)?),
-        Command::Probe(p) => {
-            let peer = probe(&p.device, p.port)?;
-            json!({"name":peer.name,"fingerprint":peer.fingerprint()?})
-        }
-        command => execute(Home::open(a.home)?, command)?,
-    };
+    let value = dispatch::execute(App::parse())?;
     if !value.is_null() {
         println!("{}", serde_json::to_string_pretty(&value)?);
     }
     Ok(())
-}
-fn execute(home: Home, command: Command) -> Result<Value> {
-    let action = match command {
-        Command::Backup(a) => return Ok(json!(home.backup(&a.name)?)),
-        Command::Repair(a) => return Ok(json!(home.repair(&a.name)?)),
-        Command::Run(_) => {
-            home.run()?;
-            return Ok(Value::Null);
-        }
-        Command::Identity(_) => return Ok(json!(home.fingerprint()?)),
-        Command::Logs(a) => return Ok(json!(home.activity(a.limit)?)),
-        Command::Status(_) => Action::Status,
-        Command::Requests(_) => Action::Requests,
-        Command::Accept(a) => Action::AcceptShare {
-            id: a.id,
-            fingerprint: a.fingerprint,
-            path: a.path,
-            existing: a.existing,
-            mode: serde_json::from_value(json!(a.mode))?,
-        },
-        Command::Decline(a) => Action::DeclineShare { id: a.id },
-        Command::Resend(a) => Action::ResendShare {
-            name: a.name,
-            device: a.device,
-        },
-        Command::Stop(_) => Action::Stop,
-        Command::Scan(a) => Action::Scan {
-            name: a.name,
-            verify: a.verify,
-        },
-        Command::Approve(a) => Action::Approve {
-            name: a.name,
-            token: a.token,
-        },
-        Command::Compare(a) => Action::Compare {
-            name: a.name,
-            id: a.id,
-        },
-        Command::History(a) => Action::History {
-            name: a.name,
-            conflicts: a.conflicts,
-            offset: a.offset,
-        },
-        Command::Restore(a) => Action::Restore {
-            name: a.name,
-            id: a.id,
-            keep: a.keep,
-        },
-        other => {
-            match other {
-                Command::Add(a) => {
-                    home.add(&a.name, &a.path, Policy::default())?;
-                }
-                Command::Remove(a) => home.detach(&a.name)?,
-                Command::Pair(a) => home.pair(&a.name, &a.device, a.port, &a.fingerprint)?,
-                Command::Revoke(a) => home.revoke(&a.name, &a.device)?,
-                Command::Settings(a) => {
-                    if let Some(port) = a.port {
-                        home.update(|s| {
-                            s.port = port;
-                            Ok(())
-                        })?;
-                    } else {
-                        return Ok(json!(home.settings()?));
-                    }
-                }
-                Command::Policy(a) => home.update(|s| {
-                    s.folder_mut(&a.name)?.policy = serde_json::from_str(&a.json)?;
-                    Ok(())
-                })?,
-                Command::Pause(a) => pause(&home, a.name, true)?,
-                Command::Resume(a) => pause(&home, a.name, false)?,
-                _ => unreachable!(),
-            }
-            home.reload();
-            return Ok(json!(home.settings()?));
-        }
-    };
-    home.command(action)
-}
-fn pause(home: &Home, name: Option<String>, paused: bool) -> Result<()> {
-    home.update(|s| {
-        if let Some(n) = name {
-            s.folder_mut(&n)?.policy.paused = paused;
-        } else {
-            s.paused = paused;
-        }
-        Ok(())
-    })
 }

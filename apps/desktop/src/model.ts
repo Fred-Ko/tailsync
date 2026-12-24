@@ -1,16 +1,36 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
-export type Policy = {
-  auto_eco: boolean
-  profile: 'performance' | 'balanced' | 'eco'
-  mode: 'two-way' | 'send-only' | 'receive-only'
-  paused: boolean
-  ignore: string[]
-  history_mib: number
-  reserve_mib: number
-  bandwidth_kib: number
+import type { Policy, Data, Status, Folder, ShareDecision } from './contracts'
+export type {
+  Policy,
+  Data,
+  Status,
+  Folder,
+  Peer,
+  ShareDecision,
+  Device,
+  Review,
+  Comparison,
+  Version,
+  ShareRequest,
+} from './contracts'
+const DEFAULT_PORT = 7445
+
+export function remotePort(data: Data, id?: string) {
+  if (id) {
+    for (const folder of data.settings.folders) {
+      const peer = folder.peers.find((peer) => peer.id === id)
+      if (peer) return peer.port
+    }
+  }
+  return DEFAULT_PORT
 }
+
+export function isValidPort(port: number) {
+  return Number.isInteger(port) && port >= 1 && port <= 65535
+}
+
 export const defaults: Policy = {
   auto_eco: false,
+  review_deletions: true,
   profile: 'performance',
   mode: 'two-way',
   paused: false,
@@ -19,84 +39,7 @@ export const defaults: Policy = {
   reserve_mib: 256,
   bandwidth_kib: 0,
 }
-export type Peer = { name: string; id: string; port: number }
-export type Folder = { anchor?: string; name: string; root: string; policy: Policy; peers: Peer[] }
-export type Device = {
-  ID: string
-  HostName: string
-  OS: string
-  TailscaleIPs: string[] | null
-  Online: boolean
-  DNSName: string
-  CurAddr: string
-  Relay: string
-  LastSeen: string | null
-}
-export type Review = { reason: string; sample: string[]; token: string; count: number }
-export type Status = {
-  name: string
-  summary: {
-    files: number
-    bytes: number
-    pending: number
-    conflicts: number
-    review?: Review
-    hashed: number
-    scanned: number
-  }
-  sent: number
-  received: number
-  active: number
-  scanning: boolean
-  watching: boolean
-  transfers?: { path: string; send: boolean; total: number; done: number }[]
-  replayed?: boolean
-  recent?: { path: string; size: number; deleted: boolean; local: boolean }[]
-  error?: string
-  peers: Record<
-    string,
-    {
-      share?: ShareDecision | null
-      last_sync: number
-      error?: string
-      connected: boolean
-      stats: { reused: number; resumed: number; files: number }
-    }
-  >
-}
-export type Data = {
-  identity: string
-  settings: { inbox?: ShareRequest[]; folders: Folder[]; port: number; paused: boolean }
-  network: { Self?: Device; Peer?: Record<string, Device>; BackendState: string }
-  error?: string
-  states: Status[]
-}
-export type Comparison = {
-  current_hash?: string
-  current_size?: number
-  current_text?: string
-  archived_text?: string
-}
-export type Version = {
-  path: string
-  id: string
-  hash: string
-  size: number
-  kind: string
-  time: number
-  resolved: boolean
-}
 export type Rate = { up: number; down: number }
-export async function call<T = unknown>(
-  type: string,
-  params: Record<string, unknown> = {},
-): Promise<T> {
-  if (!isTauri())
-    throw new Error('TailSync requires the desktop application. Run pnpm tauri dev --release.')
-  return invoke<T>('call', { request: { type, ...params } })
-}
-export const engine = <T = unknown>(op: string, params: Record<string, unknown> = {}) =>
-  call<T>('engine', { action: { op, ...params } })
 export function bytes(value: number) {
   let index = 0
   while (value >= 1024 && index < 4) {
@@ -119,6 +62,17 @@ export function sample(previous: Data | undefined, data: Data, ms: number): Rate
   return { up: speed('sent'), down: speed('received') }
 }
 export type T = (ko: string, en: string) => string
+export function progressText(s: Status, t: T) {
+  if (s.scanning) return t(`항목 ${s.summary.scanned}개 검사`, `${s.summary.scanned} items scanned`)
+  if (s.active && s.completed)
+    return t(`항목 ${s.completed}개 처리`, `${s.completed} items processed`)
+  return ''
+}
+
+export function statusInterval(data?: Data) {
+  return data?.states.some((s) => s.active || s.scanning) ? 100 : 1000
+}
+
 export function stateText(
   t: T,
   f: Folder,
@@ -172,8 +126,16 @@ export function totals(data: Data) {
     },
   )
 }
-export function hubState(t: T, data: Data, offline: boolean) {
+export type Totals = ReturnType<typeof totals>
+
+export function overview(data: Data, t: T, offline: boolean) {
   const stats = totals(data)
+  return { data, offline, stats, state: hubState(t, data, offline, stats) }
+}
+
+export type Overview = ReturnType<typeof overview>
+
+export function hubState(t: T, data: Data, offline: boolean, stats = totals(data)) {
   if (offline) return { label: t('엔진 중지', 'Stopped'), tone: 'red', view: 'network' } as const
   if (stats.review)
     return { label: t('검토 필요', 'Review'), tone: 'orange', view: 'folders' } as const
@@ -228,13 +190,12 @@ export function fingerprintLines(id: string) {
   )
 }
 
-export function indexLabel(data: Data, t: T) {
+export function indexLabel(data: Data, t: T, sum = totals(data)) {
   const folders = data.settings.folders
   const paused = folders.filter((f) => f.policy.paused).length
   if (data.settings.paused || (folders.length > 0 && paused === folders.length))
     return folders.length + t('개 폴더 · 일시 정지', ' folders · Paused')
   if (paused || data.states.some((s) => s.error)) return folders.length + t('개 폴더', ' folders')
-  const sum = totals(data)
   return sum.files.toLocaleString() + t('개 파일', ' files') + ' · ' + bytes(sum.bytes)
 }
 export function versionKind(kind: string, t: T) {
@@ -248,17 +209,7 @@ export function versionKind(kind: string, t: T) {
   return names[kind] ?? kind
 }
 
-export type ShareRequest = {
-  id: string
-  share: string
-  mode: Policy['mode']
-  fingerprint: string
-  device: Peer
-  received_at: number
-}
-export type ShareDecision =
-  'ready' | 'pending' | 'declined' | 'unavailable' | 'key_changed' | 'stale' | 'full' | 'upgrade'
-export function compatibleModes(remote: Policy['mode']): Policy['mode'][] {
+export function compatibleModes(remote: Policy['mode']): [Policy['mode'], ...Policy['mode'][]] {
   if (remote === 'send-only') return ['receive-only']
   if (remote === 'receive-only') return ['send-only', 'two-way']
   return ['two-way', 'receive-only']
@@ -288,4 +239,33 @@ export function decisionLabel(reply: ShareDecision, t: T) {
     full: t('수신함 가득 참', 'Inbox full'),
     upgrade: t('업데이트 필요', 'Update'),
   }[reply]
+}
+
+export function folderProgress(state: Status) {
+  const first = state.transfers?.[0]
+  if (first && first.total) return Math.min(100, (100 * first.done) / first.total)
+  if (state.scanning || state.error || state.summary.review) return undefined
+  const done = state.completed ?? 0
+  if (state.summary.pending && !state.current_transfers?.some((batch) => !batch.send))
+    return (100 * done) / (done + state.summary.pending)
+  return !state.active && state.last_transfer ? 100 : undefined
+}
+
+export function folderLabel(
+  t: T,
+  folder: Folder,
+  state: Status,
+  data: Data,
+  online?: ReadonlySet<string>,
+) {
+  if (
+    state.active &&
+    !state.scanning &&
+    !state.summary.review &&
+    !state.error &&
+    !data.settings.paused &&
+    !folder.policy.paused
+  )
+    return t('동기화 중', 'Syncing')
+  return stateText(t, folder, state, data, online)[0]
 }
