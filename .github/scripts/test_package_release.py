@@ -1,8 +1,8 @@
 import hashlib
-from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 from package_release import package, read_version
 
@@ -23,6 +23,7 @@ class ReleasePackaging(unittest.TestCase):
         for name in ("Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"):
             self.write(name, '[package]\nversion = "1.2.3-rc.4"')
         self.write("bin/tailsync", "launcher")
+        self.write("install.sh", "#!/bin/sh\n")
         for name in (
             "cli-ubuntu-24.04/tailsync",
             "cli-windows-latest/tailsync.exe",
@@ -54,8 +55,13 @@ class ReleasePackaging(unittest.TestCase):
         version = package(self.root, self.inputs, self.output)
         self.assertEqual(version, "1.2.3-rc.4")
         files = sorted(p for p in self.output.iterdir() if p.name != "SHA256SUMS")
-        self.assertEqual(len(files), 6)
-        self.assertTrue(all(p.name.startswith(f"TailSync_{version}_") for p in files))
+        self.assertEqual(len(files), 7)
+        self.assertEqual(
+            (self.output / "install.sh").read_bytes(), (self.root / "install.sh").read_bytes()
+        )
+        self.assertTrue(
+            all(p.name.startswith(f"TailSync_{version}_") for p in files if p.name != "install.sh")
+        )
         checksums = "".join(
             f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files
         )
@@ -70,6 +76,11 @@ class ReleasePackaging(unittest.TestCase):
 
     def test_empty_installer_blocks_release(self):
         next(self.inputs.rglob("*.deb")).write_bytes(b"")
+        with self.assertRaises(ValueError):
+            package(self.root, self.inputs, self.output)
+
+    def test_missing_install_script_blocks_release(self):
+        (self.root / "install.sh").unlink()
         with self.assertRaises(ValueError):
             package(self.root, self.inputs, self.output)
 

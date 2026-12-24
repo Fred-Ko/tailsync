@@ -3,12 +3,12 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import stat
 import tomllib
 import zipfile
+from pathlib import Path
 
 
 def read_version(root: Path) -> str:
@@ -76,6 +76,7 @@ def package(root: Path, artifacts: Path, output: Path) -> str:
             raise ValueError("Mac 앱의 실행 파일 또는 실행 권한이 없습니다.")
     shutil.copyfile(app, output / f"{prefix}_universal-macos.zip")
     package_cli(root, artifacts, output / f"{prefix}_cli.zip")
+    shutil.copyfile(required(root / "install.sh"), output / "install.sh")
 
     files = sorted(output.iterdir())
     with (output / "SHA256SUMS").open("x", encoding="utf-8") as sums:

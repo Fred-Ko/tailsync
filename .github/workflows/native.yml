@@ -154,9 +154,11 @@ jobs:
       - name: 배포 파일 선별 및 검증
         id: prepare
         run: |
-          python3 -B -m unittest discover -s .github/scripts
+          sh -n install.sh
+          shellcheck install.sh
           python3 .github/scripts/package_release.py
           (cd release && sha256sum --check SHA256SUMS)
+          TAILSYNC_RELEASE_DIR=release python3 -B -m unittest discover -s .github/scripts
       - uses: actions/upload-artifact@v4
         with:
           name: release-files
@@ -199,6 +201,27 @@ jobs:
             exit 1
           fi
 
+          sed -e "s/__SHA__/$GITHUB_SHA/g" -e "s/__TAG__/$tag/g" > "$RUNNER_TEMP/notes" <<'MARKDOWN'
+          ## macOS와 Linux에서 설치
+
+          저장소를 읽을 수 있는 계정으로 `gh auth login`을 마친 후 실행하세요.
+          아래 명령은 이 빌드의 CLI를 `~/.local/bin/tailsync`에 설치합니다.
+
+          ```sh
+          gh auth token --hostname github.com | sed 's/^/Authorization: Bearer /' |
+            curl -qfsS -H @- -H 'Accept: application/vnd.github.raw+json' \
+              'https://api.github.com/repos/Fred-Ko/tailsync/contents/install.sh?ref=__SHA__' |
+            sh -s -- --tag __TAG__
+          ```
+
+          - 데스크톱 앱을 설치하려면 마지막 줄 끝에 `--desktop`을 붙이세요.
+          - Mac 앱은 `~/Applications`에 설치됩니다. 기존 앱은 덮어쓰지 않습니다.
+          - Linux x86_64 앱에는 `ar`, `tar`, `gzip`, GTK 3, WebKitGTK 4.1과 GStreamer가 필요합니다.
+          - Windows에서는 아래의 CPU에 맞는 `setup.exe`를 사용하세요.
+
+          커밋 `__SHA__`에서 빌드했습니다. 직접 내려받은 파일은 `SHA256SUMS`로 확인하세요.
+          MARKDOWN
+
           if existing=$(gh release view "$tag" --json isDraft,targetCommitish,url); then
             if [[ $(jq -r .targetCommitish <<<"$existing") != "$GITHUB_SHA" ]]; then
               echo "::error::다른 커밋이 이미 $tag 태그를 사용합니다."
@@ -211,7 +234,7 @@ jobs:
           else
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
               --title "TailSync $VERSION · 빌드 $GITHUB_RUN_NUMBER" \
-              --notes "커밋 \`$GITHUB_SHA\`에서 빌드했습니다. 내려받은 파일은 \`SHA256SUMS\`로 확인하세요."
+              --notes-file "$RUNNER_TEMP/notes"
           fi
 
           # 중단된 초안만 복구한다. 서버에 저장된 파일이 모두 일치해야 공개한다.
