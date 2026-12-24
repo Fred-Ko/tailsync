@@ -184,6 +184,21 @@ fn repeated_run_does_not_skip_the_first_different_file() -> Result<()> {
 }
 
 #[test]
+fn consecutive_empty_sessions_finish_on_both_ends() -> Result<()> {
+    let (_temp, sender, receiver) = pair()?;
+    sender.scan(None)?;
+    receiver.scan(None)?;
+    for _ in 0..32 {
+        let stats = sender.send(&receiver)?;
+        assert_eq!((stats.batches, stats.files, stats.payload), (0, 0, 0));
+    }
+    write(&sender, "after", "ready")?;
+    sender.send(&receiver)?;
+    assert_eq!(text(&receiver, "after"), "ready");
+    Ok(())
+}
+
+#[test]
 fn scan_retries_changed_length_but_strict_verification_rejects_it() -> Result<()> {
     let (_tmp, a, _b) = pair()?;
     write(&a, "doc", "old")?;

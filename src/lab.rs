@@ -87,7 +87,12 @@ impl Machine {
                 progress,
                 || Ok(()),
             );
-            drop(tls);
+            // 빈 마지막 페이지에는 별도의 수신 확인이 없다. Windows에서 수신자가
+            // 그 페이지를 읽기 전에 소켓을 닫으면 정상 전송도 중단될 수 있다.
+            // 실패한 전송만 즉시 닫아 본문을 기다리는 수신자를 깨운다.
+            if sent.is_err() {
+                drop(tls);
+            }
             let received = worker
                 .join()
                 .map_err(|_| anyhow::anyhow!("시험 수신 작업이 비정상 종료됐습니다"))?;
