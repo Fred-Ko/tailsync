@@ -35,8 +35,8 @@ jobs:
             fi
             cp "$binary" "target/release/tailsync-$target"
           done
-          lipo -verify_arch arm64 target/release/tailsync-aarch64-apple-darwin
-          lipo -verify_arch x86_64 target/release/tailsync-x86_64-apple-darwin
+          lipo target/release/tailsync-aarch64-apple-darwin -verify_arch arm64
+          lipo target/release/tailsync-x86_64-apple-darwin -verify_arch x86_64
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.os }}
@@ -129,8 +129,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           cd target/universal-apple-darwin/release/bundle/macos
-          lipo -verify_arch arm64 TailSync.app/Contents/MacOS/tailsync-desktop
-          lipo -verify_arch x86_64 TailSync.app/Contents/MacOS/tailsync-desktop
+          lipo TailSync.app/Contents/MacOS/tailsync-desktop -verify_arch arm64
+          lipo TailSync.app/Contents/MacOS/tailsync-desktop -verify_arch x86_64
           ditto -c -k --keepParent TailSync.app TailSync.app.zip
       - uses: actions/upload-artifact@v4
         with:
