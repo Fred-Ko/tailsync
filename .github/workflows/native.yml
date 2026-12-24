@@ -20,12 +20,31 @@ jobs:
       - run: cargo build --release --locked
       - run: cargo run --release --locked -- bench --count 256 --size 1024 --changed 4
       - run: cargo run --release --locked -- bench --count 1 --size 67108864 --cut 12582912
+      - name: Mac CLI 두 아키텍처 준비
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          for arch in aarch64 x86_64; do
+            target="${arch}-apple-darwin"
+            binary=target/release/tailsync
+            if [[ "$target" != "$host" ]]; then
+              rustup target add "$target"
+              cargo build --release --locked --bin tailsync --target "$target"
+              binary="target/$target/release/tailsync"
+            fi
+            cp "$binary" "target/release/tailsync-$target"
+          done
+          lipo -verify_arch arm64 target/release/tailsync-aarch64-apple-darwin
+          lipo -verify_arch x86_64 target/release/tailsync-x86_64-apple-darwin
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.os }}
+          if-no-files-found: error
           path: |
             target/release/tailsync
             target/release/tailsync.exe
+            target/release/tailsync-*-apple-darwin
 
   frontend:
     runs-on: ubuntu-24.04
@@ -106,8 +125,101 @@ jobs:
         run: cargo clippy --release --locked --workspace --all-targets -- -D warnings
       - if: matrix.target != 'aarch64-pc-windows-msvc'
         run: cargo test --release --locked -p tailsync-desktop
+      - name: Mac 앱 실행 권한과 번들 구조 보존
+        if: runner.os == 'macOS'
+        run: |
+          cd target/universal-apple-darwin/release/bundle/macos
+          lipo -verify_arch arm64 TailSync.app/Contents/MacOS/tailsync-desktop
+          lipo -verify_arch x86_64 TailSync.app/Contents/MacOS/tailsync-desktop
+          ditto -c -k --keepParent TailSync.app TailSync.app.zip
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/bundle/
           if-no-files-found: error
+
+  package:
+    needs: [engine, frontend, desktop]
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{cli-*,desktop-*}'
+          path: artifacts
+      - name: 배포 파일 선별 및 검증
+        id: prepare
+        run: |
+          python3 -B -m unittest discover -s .github/scripts
+          python3 .github/scripts/package_release.py
+          (cd release && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release
+      - name: GitHub 릴리스 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        working-directory: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          # 푸시마다 실행 번호가 올라가며 같은 실행을 재시도하면 번호가 유지된다.
+          tag="v${VERSION}+build.${GITHUB_RUN_NUMBER}"
+          api="repos/$GH_REPO"
+          prerelease=false
+          if [[ "$VERSION" == *-* ]]; then prerelease=true; fi
+
+          # 이미 존재하는 태그에는 --target이 적용되지 않으므로 별도로 확인한다.
+          ref=$(gh api "$api/git/matching-refs/tags/$tag" |
+            jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -n "$ref" && "$ref" != "$GITHUB_SHA" ]]; then
+            echo "::error::다른 커밋이 이미 $tag 태그를 사용합니다."
+            exit 1
+          fi
+
+          if existing=$(gh release view "$tag" --json isDraft,targetCommitish,url); then
+            if [[ $(jq -r .targetCommitish <<<"$existing") != "$GITHUB_SHA" ]]; then
+              echo "::error::다른 커밋이 이미 $tag 태그를 사용합니다."
+              exit 1
+            fi
+            if [[ $(jq -r .isDraft <<<"$existing") == false ]]; then
+              echo "이미 게시한 릴리스입니다. $(jq -r .url <<<"$existing")"
+              exit 0
+            fi
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "TailSync $VERSION · 빌드 $GITHUB_RUN_NUMBER" \
+              --notes "커밋 \`$GITHUB_SHA\`에서 빌드했습니다. 내려받은 파일은 \`SHA256SUMS\`로 확인하세요."
+          fi
+
+          # 중단된 초안만 복구한다. 서버에 저장된 파일이 모두 일치해야 공개한다.
+          gh release upload "$tag" --clobber ./*
+          id=$(gh release view "$tag" --json databaseId --jq .databaseId)
+          sha256sum -- * | sort > "$RUNNER_TEMP/expected"
+          gh api "$api/releases/$id/assets" |
+            jq -r '.[] | select(.state == "uploaded") | "\(.digest)  \(.name)"' |
+            sed 's/^sha256://' | sort > "$RUNNER_TEMP/uploaded"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/uploaded"
+          gh release edit "$tag" --draft=false --prerelease="$prerelease"

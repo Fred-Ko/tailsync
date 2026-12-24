@@ -1,0 +1,84 @@
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+
+from package_release import package, read_version
+
+
+class ReleasePackaging(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.inputs = self.root / "artifacts"
+        self.output = self.root / "release"
+        self.manifests = (
+            "apps/desktop/package.json",
+            "apps/desktop/src-tauri/tauri.conf.json",
+        )
+        for name in self.manifests:
+            self.write(name, '{"version": "1.2.3-rc.4"}')
+        for name in ("Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"):
+            self.write(name, '[package]\nversion = "1.2.3-rc.4"')
+        self.write("bin/tailsync", "launcher")
+        for name in (
+            "cli-ubuntu-24.04/tailsync",
+            "cli-windows-latest/tailsync.exe",
+            "cli-macos-latest/tailsync-aarch64-apple-darwin",
+            "cli-macos-latest/tailsync-x86_64-apple-darwin",
+            "desktop-x86_64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_x64-setup.exe",
+            "desktop-aarch64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_arm64-setup.exe",
+            "desktop-x86_64-unknown-linux-gnu/deb/TailSync_1.2.3-rc.4_amd64.deb",
+            "desktop-universal-apple-darwin/dmg/TailSync_1.2.3-rc.4_universal.dmg",
+            "desktop-universal-apple-darwin/dmg/bundle_dmg.sh",
+        ):
+            self.write(f"artifacts/{name}", name)
+        self.app = self.inputs / "desktop-universal-apple-darwin/macos/TailSync.app.zip"
+        self.app.parent.mkdir()
+        self.write_app(0o755)
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    def write_app(self, mode):
+        binary = zipfile.ZipInfo("TailSync.app/Contents/MacOS/tailsync-desktop")
+        binary.external_attr = mode << 16
+        with zipfile.ZipFile(self.app, "w") as archive:
+            archive.writestr(binary, b"example")
+
+    def test_only_installers_and_executable_cli_are_included(self):
+        version = package(self.root, self.inputs, self.output)
+        self.assertEqual(version, "1.2.3-rc.4")
+        files = sorted(p for p in self.output.iterdir() if p.name != "SHA256SUMS")
+        self.assertEqual(len(files), 6)
+        self.assertTrue(all(p.name.startswith(f"TailSync_{version}_") for p in files))
+        checksums = "".join(
+            f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files
+        )
+        self.assertEqual((self.output / "SHA256SUMS").read_text(), checksums)
+        with zipfile.ZipFile(self.output / f"TailSync_{version}_cli.zip") as cli:
+            self.assertEqual(cli.read("bin/tailsync"), b"launcher")
+            self.assertIn(b"x86_64-apple", cli.read("bin/tailsync-macos-x64"))
+            self.assertIn(b"aarch64-apple", cli.read("bin/tailsync-macos-arm64"))
+            self.assertEqual(len(cli.namelist()), 5)
+            for item in cli.infolist():
+                self.assertEqual((item.external_attr >> 16) & 0o777, 0o755)
+
+    def test_empty_installer_blocks_release(self):
+        next(self.inputs.rglob("*.deb")).write_bytes(b"")
+        with self.assertRaises(ValueError):
+            package(self.root, self.inputs, self.output)
+
+    def test_unexecutable_mac_app_blocks_release(self):
+        self.write_app(0o644)
+        with self.assertRaises(ValueError):
+            package(self.root, self.inputs, self.output)
+
+    def test_mismatched_versions_block_release(self):
+        self.write(self.manifests[0], '{"version": "1.2.4"}')
+        with self.assertRaises(ValueError):
+            read_version(self.root)
