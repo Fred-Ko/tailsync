@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TailSync",
+        "width": 500,
+        "height": 532,
+        "minWidth": 462,
+        "minHeight": 420,
+        "center": true,
+        "maxWidth": 860,
+        "maxHeight": 1100,
+        "decorations": true,
+        "shadow": true,
+        "backgroundColor": "#121316",
+        "maximizable": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 15,
+          "y": 16
+        }
+      }
+    ]
+  }
+}

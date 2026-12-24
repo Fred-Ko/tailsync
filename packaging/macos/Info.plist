@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
+  <key>CFBundleExecutable</key><string>tailsync-desktop</string>
+  <key>CFBundleName</key><string>TailSync</string>
+  <key>CFBundleDisplayName</key><string>TailSync</string>
+  <key>CFBundleIconFile</key><string>icon.icns</string>
+  <key>CFBundleIdentifier</key><string>io.tailsync.desktop</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.0.3</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Connect only to the Tailscale devices you choose for folder sharing.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Sync files in the Documents folders you select.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Sync files in the Desktop folders you select.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Sync files in the Downloads folders you select.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Sync folders you select on removable volumes.</string>
+</dict>
+</plist>

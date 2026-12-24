@@ -1,0 +1,40 @@
+# Rust and release artifacts
+target/
+/bin/tailsync-*
+/release/
+
+# Desktop app (pnpm, Vite, TypeScript, Tauri)
+node_modules/
+.pnpm-store/
+dist/
+.vite/
+*.tsbuildinfo
+**/gen/schemas/
+
+# Local environment and logs
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+
+# Local tooling and OS metadata
+.codegraph/
+.DS_Store
+Thumbs.db
+
+# Documentation, notices and benchmark reports
+docs/
+/benchmarks/
+*.[mM][dD]
+*.[mM][dD][xX]
+*.markdown
+*.rst
+*.txt
+*.pdf
+*.doc
+*.docx
+*.odt
+*.pptx
+*.xlsx
+LICENSE

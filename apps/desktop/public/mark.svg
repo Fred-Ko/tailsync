@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1=".14" y1="0" x2=".82" y2="1"><stop stop-color="#46d3fa"/><stop offset=".58" stop-color="#0f9ef7"/><stop offset="1" stop-color="#0770e5"/></linearGradient>
+    <linearGradient id="pocket" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#089cc9"/><stop offset="1" stop-color="#005cab"/></linearGradient>
+    <linearGradient id="glint" x1="0" x2="1" y1="0" y2=".6"><stop stop-color="#c8eeff" stop-opacity=".32"/><stop offset="1" stop-color="#dcffff" stop-opacity="0"/></linearGradient>
+    <path id="folder" d="M122 315V182Q122 148 157 148H212Q225 148 236 160L259 184H353Q390 184 390 220V315Q390 350 355 350H157Q122 350 122 315Z"/>
+    <path id="arrows" d="M283 342C283 311 309 285 341 285H393L366 259M405 335C405 368 378 393 347 393H296L322 419"/>
+  </defs>
+  <rect x="29" y="29" width="454" height="454" rx="110" fill="url(#sky)"/>
+  <use href="#folder" fill="#005398" stroke="#005caa" stroke-width="25" transform="translate(0 14)" opacity=".32"/>
+  <use href="#folder" fill="url(#pocket)"/>
+  <path fill="url(#glint)" d="M134 204H326L170 339H153Q134 339 134 315Z"/>
+  <path d="M134 213H375" stroke="#a1daf6" stroke-width="10" opacity=".5"/>
+  <use href="#folder" fill="none" stroke="#91c6e6" stroke-width="22" transform="translate(0 7)"/>
+  <use href="#folder" fill="none" stroke="#f6fbff" stroke-width="22"/>
+  <path d="M183 264v6M291 264v6" stroke="#f5fbff" stroke-width="16" stroke-linecap="round"/>
+  <path d="M219 282q18 20 36 0" stroke="#f5fbff" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <circle cx="351" cy="344" r="85" fill="#0872d4"/>
+  <circle cx="351" cy="338" r="83" fill="url(#pocket)"/>
+  <g stroke-width="24" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(69 60) scale(.82)">
+    <use href="#arrows" stroke="#72b2da" transform="translate(0 7)"/>
+    <use href="#arrows" stroke="white"/>
+  </g>
+</svg>

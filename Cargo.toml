@@ -1,0 +1,50 @@
+[workspace]
+members = [".", "apps/desktop/src-tauri"]
+default-members = ["."]
+resolver = "3"
+
+[package]
+name = "tailsync"
+version = "1.0.0-rc.3"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+anyhow = "1"
+blake3 = "1"
+cap-std = "4"
+dirs = "6"
+fastcdc = "5"
+fs2 = "0.4"
+hex = "0.4"
+notify = "8"
+rayon = "1"
+rcgen = "0.14"
+rusqlite = { version = "0.44", features = ["bundled","fallible_uint","backup"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+unicode-normalization = "0.1"
+usage-rs = "7"
+uuid = { version = "1", features = ["v4"] }
+zstd = "0.13"
+globset = "0.4"
+walkdir = "2"
+crossbeam-channel = "0.5"
+interprocess = "2"
+
+[profile.release]
+strip = "debuginfo"
+
+[target.'cfg(any(windows, target_os="macos"))'.dependencies]
+keyring = {version="3.6", features=["windows-native", "apple-native"]}
+
+[target.'cfg(windows)'.dependencies]
+usn-journal-rs = "0.5"
+windows-sys = {version="0.61",features=["Win32_System_Power","Win32_Storage_FileSystem","Win32_Foundation"]}
+
+[target.'cfg(target_os="macos")'.dependencies]
+fsevent-stream = "0.2.3"
+futures-util = "0.3"
+tokio = {version="1",features=["rt","time"]}
