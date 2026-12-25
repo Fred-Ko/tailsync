@@ -32,6 +32,9 @@ class ReleasePackaging(unittest.TestCase):
             "desktop-x86_64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_x64-setup.exe",
             "desktop-aarch64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_arm64-setup.exe",
             "desktop-x86_64-unknown-linux-gnu/deb/TailSync_1.2.3-rc.4_amd64.deb",
+            "desktop-x86_64-unknown-linux-gnu/rpm/TailSync-1.2.3-rc.4-1.x86_64.rpm",
+            "desktop-x86_64-unknown-linux-gnu/appimage/TailSync_1.2.3-rc.4_amd64.AppImage",
+            "desktop-x86_64-unknown-linux-gnu/appimage/tools/linuxdeploy-x86_64.AppImage",
             "desktop-universal-apple-darwin/dmg/TailSync_1.2.3-rc.4_universal.dmg",
             "desktop-universal-apple-darwin/dmg/bundle_dmg.sh",
         ):
@@ -55,7 +58,11 @@ class ReleasePackaging(unittest.TestCase):
         version = package(self.root, self.inputs, self.output)
         self.assertEqual(version, "1.2.3-rc.4")
         files = sorted(p for p in self.output.iterdir() if p.name != "SHA256SUMS")
-        self.assertEqual(len(files), 7)
+        self.assertEqual(len(files), 9)
+        self.assertIn("x86_64.rpm", (self.output / f"TailSync_{version}_x86_64.rpm").read_text())
+        self.assertIn(
+            "amd64.AppImage", (self.output / f"TailSync_{version}_amd64.AppImage").read_text()
+        )
         self.assertEqual(
             (self.output / "install.sh").read_bytes(), (self.root / "install.sh").read_bytes()
         )
@@ -78,6 +85,19 @@ class ReleasePackaging(unittest.TestCase):
         next(self.inputs.rglob("*.deb")).write_bytes(b"")
         with self.assertRaises(ValueError):
             package(self.root, self.inputs, self.output)
+
+    def test_wrong_linux_architecture_blocks_release(self):
+        linux = self.inputs / "desktop-x86_64-unknown-linux-gnu"
+        for pattern in ("rpm/*.rpm", "deb/*.deb", "appimage/*.AppImage"):
+            with self.subTest(pattern=pattern):
+                package_file = next(linux.glob(pattern))
+                wrong = package_file.with_name(
+                    package_file.name.replace("amd64", "arm64").replace("x86_64", "aarch64")
+                )
+                package_file.rename(wrong)
+                with self.assertRaises(ValueError):
+                    package(self.root, self.inputs, self.root / package_file.suffix[1:])
+                wrong.rename(package_file)
 
     def test_missing_install_script_blocks_release(self):
         (self.root / "install.sh").unlink()

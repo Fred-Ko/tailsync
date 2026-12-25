@@ -1,5 +1,9 @@
 name: Native verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -88,7 +92,8 @@ jobs:
             format: app,dmg
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            format: deb
+            format: deb,rpm,appimage
+            upload: linux-packages
             container: rust:bookworm
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -107,7 +112,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           apt-get update
-          apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            rpm file patchelf squashfs-tools desktop-file-utils libfuse2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -119,7 +125,30 @@ jobs:
       - working-directory: apps/desktop
         run: pnpm test
       - working-directory: apps/desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          NO_STRIP: 'true'
         run: pnpm exec tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.format }}
+      - name: Linux x86_64 설치 파일과 AppImage 내부 실행 파일 확인
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: target/x86_64-unknown-linux-gnu/release
+        run: |
+          set -euo pipefail
+          test "$(dpkg-deb -f bundle/deb/*.deb Architecture)" = amd64
+          test "$(rpm -qp --qf '%{ARCH}' bundle/rpm/*.rpm)" = x86_64
+          image=(bundle/appimage/*.AppImage)
+          test "${#image[@]}" = 1
+          offset=$("${image[0]}" --appimage-offset)
+          unsquashfs -o "$offset" -cat "${image[0]}" usr/bin/tailsync-desktop > "$RUNNER_TEMP/appimage-bin"
+          for binary in "${image[0]}" "$RUNNER_TEMP/appimage-bin"; do
+            LC_ALL=C readelf -h "$binary" | grep -E 'Machine:.*X86-64'
+          done
+          # 제외 대상은 AppDir 작업 폴더와 linuxdeploy가 내려받은 도구들이다.
+          mkdir -p linux-packages/{appimage,rpm,deb}
+          cp "${image[0]}" linux-packages/appimage/
+          cp bundle/rpm/*.rpm linux-packages/rpm/
+          cp bundle/deb/*.deb linux-packages/deb/
       - if: runner.os == 'macOS'
         working-directory: apps/desktop
         env:
@@ -144,7 +173,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}
-          path: target/${{ matrix.target }}/release/bundle/
+          path: target/${{ matrix.target }}/release/${{ matrix.upload || 'bundle' }}/
           if-no-files-found: error
 
   package:
@@ -160,6 +189,10 @@ jobs:
         with:
           pattern: '{cli-*,desktop-*}'
           path: artifacts
+      - name: RPM 설치 검사 도구 준비
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm2cpio
       - name: 배포 파일 선별 및 검증
         id: prepare
         run: |
@@ -213,20 +246,33 @@ jobs:
           sed -e "s/__SHA__/$GITHUB_SHA/g" -e "s/__TAG__/$tag/g" > "$RUNNER_TEMP/notes" <<'MARKDOWN'
           ## macOS와 Linux에서 설치
 
-          저장소를 읽을 수 있는 계정으로 `gh auth login`을 마친 후 실행하세요.
-          아래 명령은 이 빌드의 CLI를 `~/.local/bin/tailsync`에 설치합니다.
+          저장소 읽기 권한이 필요합니다. `.netrc`에 GitHub 원본 파일과 API 인증이 설정돼 있으면 아래 한 줄로 설치합니다.
 
           ```sh
-          gh auth token --hostname github.com | sed 's/^/Authorization: Bearer /' |
-            curl -qfsS -H @- -H 'Accept: application/vnd.github.raw+json' \
-              'https://api.github.com/repos/Fred-Ko/tailsync/contents/install.sh?ref=__SHA__' |
-            sh -s -- --tag __TAG__
+          curl -fsSn https://raw.githubusercontent.com/Fred-Ko/tailsync/main/install.sh | sh
           ```
 
-          - 데스크톱 앱을 설치하려면 마지막 줄 끝에 `--desktop`을 붙이세요.
+          `gh`에 로그인한 환경에서는 다음 한 줄을 사용하세요.
+
+          ```sh
+          curl -fsS "$(gh api repos/Fred-Ko/tailsync/contents/install.sh -q.download_url)" | sh
+          ```
+
+          기본값은 사전 릴리스를 포함한 최신 CLI를 `~/.local/bin/tailsync`에 설치합니다.
+          마지막 `sh`를 바꾸면 앱이나 특정 빌드를 선택할 수 있습니다.
+
+          | 설치 대상 | 명령 끝부분 |
+          | --- | --- |
+          | 데스크톱 앱 자동 선택 | `sh -s -- --desktop` |
+          | Linux AppImage | `sh -s -- --appimage` |
+          | Linux RPM | `sh -s -- --rpm` |
+          | Linux DEB | `sh -s -- --deb` |
+          | 이 빌드로 고정 | `sh -s -- --tag __TAG__` |
+
           - Mac 앱은 `~/Applications`에 설치됩니다. 기존 앱은 덮어쓰지 않습니다.
           - Mac용 파일에는 무결성 검사용 자체 서명을 적용했습니다. Apple Developer ID 서명과 공증은 적용되지 않았습니다.
-          - Linux x86_64 앱에는 `ar`, `tar`, `gzip`, GTK 3, WebKitGTK 4.1과 GStreamer가 필요합니다.
+          - Linux는 **x86_64 전용**입니다. ARM은 지원하지 않습니다. RPM은 `rpm2archive`와 `tar`, DEB는 `ar`, `tar`, `gzip`으로 사용자 폴더에 풉니다.
+          - RPM과 DEB는 GTK 3, WebKitGTK 4.1, GStreamer가 필요합니다. 패키지 관리자로 설치하려면 아래 파일을 직접 내려받으세요.
           - Windows에서는 아래의 CPU에 맞는 `setup.exe`를 사용하세요.
 
           커밋 `__SHA__`에서 빌드했습니다. 직접 내려받은 파일은 `SHA256SUMS`로 확인하세요.

@@ -28,9 +28,13 @@ else
 fi
 """
 CURL = r"""
-case "$*" in *"$GH_TOKEN"*) exit 6 ;; esac
-read -r auth
-[ "$auth" = "Authorization: Bearer $GH_TOKEN" ] || exit 7
+if [ -n "$GH_TOKEN" ]; then
+    case "$*" in *"$GH_TOKEN"*) exit 6 ;; esac
+    read -r auth
+    [ "$auth" = "Authorization: Bearer $GH_TOKEN" ] || exit 7
+else
+    [ "$2" = --netrc-optional ] || exit 9
+fi
 while [ "$1" != -o ]; do shift; done
 case "$3" in
     https://api.github.com/repos/Fred-Ko/tailsync/releases/assets/*) cat "$HOME/${3##*/}" >"$2" ;;
@@ -41,7 +45,8 @@ esac
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 class CurlInstall(unittest.TestCase):
@@ -91,12 +96,12 @@ class CurlInstall(unittest.TestCase):
             json.dumps(release if single else [newer, older, release])
         )
 
-    def install(self, *args, success=True, system="Linux", cpu="x86_64"):
+    def install(self, *args, success=True, system="Linux", cpu="x86_64", token="test_token"):
         env = {
             "HOME": str(self.root),
             "PATH": str(self.bin),
             "TMPDIR": str(self.temp),
-            "GH_TOKEN": "test_token",
+            "GH_TOKEN": token,
             "SYSTEM": system,
             "CPU": cpu,
         }
@@ -111,7 +116,8 @@ class CurlInstall(unittest.TestCase):
             timeout=15,
         )
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
-        self.assertNotIn(env["GH_TOKEN"], result.stdout + result.stderr)
+        if token:
+            self.assertNotIn(token, result.stdout + result.stderr)
         self.assertEqual(list(self.temp.iterdir()), [])
         self.assertEqual(list(self.root.rglob(".tailsync.*")), [])
         return result
@@ -137,6 +143,13 @@ class CurlInstall(unittest.TestCase):
         self.install()
         self.assertEqual(self.target.read_text(), "linux-x64")
 
+    def test_netrc_works_when_gh_is_not_signed_in(self):
+        self.stub("gh", "exit 1")
+        self.stub("curl", CURL)
+        (self.root / ".netrc").touch(mode=0o600)
+        self.install(token="")
+        self.assertEqual(self.target.read_text(), "linux-x64")
+
     def test_stable_only_accepts_a_published_stable_release(self):
         self.publish(single=True)
         self.assertIn("정식 릴리스", self.install("--stable", success=False).stderr)
@@ -151,7 +164,6 @@ class CurlInstall(unittest.TestCase):
         # 배포 전 실제 ZIP, DEB, 체크섬을 설치기에 통과시킨다. 네트워크만 대체한다.
         release = Path(os.environ["TAILSYNC_RELEASE_DIR"])
         (cli,) = release.glob("TailSync_*_cli.zip")
-        (deb,) = release.glob("TailSync_*_amd64.deb")
         tag = f"v{cli.name.split('_')[1]}+build.1"
         shutil.copyfile(release / "SHA256SUMS", self.manifest)
         shutil.copyfile(cli, self.archive)
@@ -160,19 +172,50 @@ class CurlInstall(unittest.TestCase):
         with zipfile.ZipFile(cli) as archive:
             self.assertEqual(self.target.read_bytes(), archive.read("bin/tailsync-linux-x64"))
 
-        for cmd in ("ar", "tar", "gzip"):
+        for cmd in ("ar", "tar", "gzip", "rpm2archive"):
             (self.bin / cmd).symlink_to(shutil.which(cmd))
-        shutil.copyfile(deb, self.archive)
-        self.publish(filename=deb.name, tag=tag)
-        prefix = self.root / "설치 위치"
-        self.install("--desktop", "--prefix", prefix)
-        app = prefix / "lib/TailSync"
-        self.assertTrue((app / "tailsync-desktop").stat().st_mode & 0o111)
-        self.assertTrue((app / "icon.png").is_file())
-        self.assertTrue((app / "gstreamer-1.0/libgsttauriasset.so").is_file())
-        menu = (prefix / "share/applications/TailSync.desktop").read_text()
-        self.assertIn(f'"{app}/tailsync-desktop"', menu)
-        self.assertIn(f"Icon={app}/icon.png", menu)
+        for option, suffix in (
+            ("--deb", "amd64.deb"),
+            ("--rpm", "x86_64.rpm"),
+            ("--appimage", "amd64.AppImage"),
+        ):
+            with self.subTest(option=option):
+                (package,) = release.glob(f"TailSync_*_{suffix}")
+                shutil.copyfile(package, self.archive)
+                self.publish(filename=package.name, tag=tag)
+                prefix = self.root / f"설치 위치 {option}"
+                self.install(option, "--prefix", prefix)
+                app = prefix / "lib/TailSync"
+                menu = (prefix / "share/applications/TailSync.desktop").read_text()
+                if option == "--appimage":
+                    program = app / "TailSync.AppImage"
+                    self.assertEqual(digest(program), digest(package))
+                else:
+                    program = app / "tailsync-desktop"
+                    self.assertTrue((app / "icon.png").is_file())
+                    self.assertTrue((app / "gstreamer-1.0/libgsttauriasset.so").is_file())
+                    self.assertIn(f"Icon={app}/icon.png", menu)
+                self.assertTrue(program.stat().st_mode & 0o111)
+                self.assertIn(f'"{program}"', menu)
+
+    def test_desktop_falls_back_to_appimage_without_unpackers(self):
+        name = "TailSync_1.2.3-rc.4_amd64.AppImage"
+        self.archive.write_bytes(b"portable app")
+        self.manifest.write_text(f"{digest(self.archive)}  {name}\n")
+        self.publish(filename=name)
+        self.install("--desktop")
+        self.assertEqual(
+            (self.root / ".local/lib/TailSync/TailSync.AppImage").read_bytes(), b"portable app"
+        )
+
+    def test_linux_packages_are_x86_64_only(self):
+        for option in ("--deb", "--rpm", "--appimage", "--desktop"):
+            for cpu in ("arm64", "aarch64"):
+                self.install(option, cpu=cpu, success=False)
+        for option in ("--deb", "--rpm", "--appimage"):
+            self.install(option, system="Darwin", success=False)
+        self.install("--appimage", "--deb", success=False)
+        self.assertFalse((self.root / "requests").exists())
 
     def test_corruption_or_invalid_checksum_list_preserves_existing_install(self):
         self.target.write_bytes(b"previous")

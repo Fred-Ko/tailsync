@@ -58,16 +58,22 @@ def package(root: Path, artifacts: Path, output: Path) -> str:
     version = read_version(root)
     prefix = f"TailSync_{version}"
     mac = artifacts / "desktop-universal-apple-darwin"
+    linux = artifacts / "desktop-x86_64-unknown-linux-gnu"
     installers = {
         "x64-setup.exe": artifacts / "desktop-x86_64-pc-windows-msvc/nsis",
         "arm64-setup.exe": artifacts / "desktop-aarch64-pc-windows-msvc/nsis",
-        "amd64.deb": artifacts / "desktop-x86_64-unknown-linux-gnu/deb",
+        "amd64.deb": linux / "deb",
+        "amd64.AppImage": linux / "appimage",
         "universal.dmg": mac / "dmg",
     }
     output.mkdir()
     for suffix, directory in installers.items():
         name = f"{prefix}_{suffix}"
         shutil.copyfile(required(directory / name), output / name)
+
+    # Tauri의 RPM 파일명에는 패키지 릴리스 번호가 따로 붙는다.
+    rpm = required(linux / "rpm" / f"TailSync-{version}-1.x86_64.rpm")
+    shutil.copyfile(rpm, output / f"{prefix}_x86_64.rpm")
 
     app = required(mac / "macos/TailSync.app.zip")
     with zipfile.ZipFile(app) as archive:
