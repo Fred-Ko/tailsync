@@ -112,7 +112,9 @@ prepare_cli() {
 
 check_mac_app() {
     binary="$1/Contents/MacOS/tailsync-desktop"
-    [ -x "$binary" ] && [ ! -L "$binary" ] || fail "Mac 앱 실행 파일을 확인하세요. $1"
+    if [ ! -f "$binary" ] || [ ! -x "$binary" ] || [ -L "$binary" ]; then
+        fail "Mac 앱 실행 파일을 확인하세요. $1"
+    fi
     bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist")
     [ "$bundle" = io.tailsync.desktop ] || fail "Mac 앱 식별자가 다릅니다. $1"
 }

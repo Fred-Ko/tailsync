@@ -258,3 +258,14 @@ class CurlInstall(unittest.TestCase):
         self.install(success=False)
         self.assertTrue(self.target.is_symlink())
         self.assertFalse(self.requests.exists())
+
+    def test_mac_update_requires_a_regular_executable(self):
+        self.stub("ditto", "exit 1")
+        binary = self.root / "Applications/TailSync.app/Contents/MacOS/tailsync-desktop"
+        binary.mkdir(parents=True)
+        self.assertIn("Mac 앱 실행 파일", self.install(system="Darwin", success=False).stderr)
+        binary.rmdir()
+        binary.symlink_to(self.bin / "ditto")
+        self.assertIn("Mac 앱 실행 파일", self.install(system="Darwin", success=False).stderr)
+        self.assertTrue(binary.is_symlink())
+        self.assertFalse(self.requests.exists())
