@@ -27,6 +27,7 @@ Thumbs.db
 docs/
 /benchmarks/
 *.[mM][dD]
+!.github/README.md
 *.[mM][dD][xX]
 *.markdown
 *.rst

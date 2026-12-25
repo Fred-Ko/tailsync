@@ -1,7 +1,6 @@
-"""네트워크와 사용자 계정에 접근하지 않고 실제 sh 진입점을 실행한다."""
+"""실제 sh 설치기에 공개 릴리스 파일을 제공하고 사용자 계정과 네트워크는 격리한다."""
 
 import hashlib
-import json
 import os
 import shutil
 import subprocess
@@ -13,33 +12,34 @@ from pathlib import Path
 INSTALLER = Path(__file__).resolve().parents[2] / "install.sh"
 TAG = "v1.2.3-rc.4+build.15"
 CLI = "TailSync_1.2.3-rc.4_cli.zip"
+APPIMAGE = "TailSync_1.2.3-rc.4_amd64.AppImage"
 
-# 설치기는 gh의 --jq와 curl + jq에서 같은 필터를 사용한다.
-GH = r"""
-[ "$1 $2 $3" = 'api --hostname github.com' ] || exit 3
-shift 3
-if [ "$1" = -H ]; then
-    [ "$2" = 'Accept: application/octet-stream' ] || exit 4
-    cat "$HOME/${3##*/}"
-else
-    [ "$2" = --jq ] || exit 5
-    printf '%s\n' "$1" >> "$HOME/requests"
-    jq -r "$3" "$HOME/release.json"
-fi
-"""
+# 실제 GitHub가 '+'를 %2B로 인코딩해 리다이렉트하는 경우도 포함한다.
 CURL = r"""
-if [ -n "$GH_TOKEN" ]; then
-    case "$*" in *"$GH_TOKEN"*) exit 6 ;; esac
-    read -r auth
-    [ "$auth" = "Authorization: Bearer $GH_TOKEN" ] || exit 7
-else
-    [ "$2" = --netrc-optional ] || exit 9
-fi
-while [ "$1" != -o ]; do shift; done
-case "$3" in
-    https://api.github.com/repos/Fred-Ko/tailsync/releases/assets/*) cat "$HOME/${3##*/}" >"$2" ;;
-    https://api.github.com/repos/Fred-Ko/tailsync/releases\?*) cat "$HOME/release.json" >"$2" ;;
-    *) exit 8 ;;
+case "$*" in *test_token* | *Authorization* | *netrc*) exit 6 ;; esac
+output=
+head=no
+url=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --head) head=yes ;;
+        --output) output=$2; shift ;;
+        https://*) url=$1 ;;
+    esac
+    shift
+done
+printf '%s\n' "$url" >>"$HOME/requests"
+base=https://github.com/Fred-Ko/tailsync/releases
+case "$url" in
+    "$base/latest")
+        [ "$head" = yes ] && [ "$output" = /dev/null ] || exit 7
+        cat "$HOME/latest"
+        ;;
+    "$base/download/"*)
+        [ "$head" = no ] || exit 8
+        cat "$HOME/${url#"$base/"}" >"$output"
+        ;;
+    *) exit 9 ;;
 esac
 """
 
@@ -59,52 +59,39 @@ class CurlInstall(unittest.TestCase):
         self.temp = self.root / "tmp"
         self.temp.mkdir()
         self.target = self.root / ".local/bin/tailsync"
+        self.app = self.root / ".local/lib/TailSync/TailSync.AppImage"
         self.target.parent.mkdir(parents=True)
-        for cmd in ("cat", "mkdir", "rm", "head", "chmod", "mv", "unzip", "awk", "mktemp", "jq"):
+        for cmd in ("cat", "mkdir", "rm", "chmod", "mv", "unzip", "awk", "sed", "mktemp"):
             (self.bin / cmd).symlink_to(shutil.which(cmd))
         checksum = "sha256sum" if shutil.which("sha256sum") else "shasum"
         (self.bin / checksum).symlink_to(shutil.which(checksum))
-        self.stub("gh", GH)
+        self.stub("curl", CURL)
         self.stub("uname", 'case "$1" in -s) echo "$SYSTEM";; -m) echo "$CPU";; esac')
-        self.manifest = self.root / "1"
-        self.archive = self.root / "2"
+        self.latest = self.root / "latest"
+        self.requests = self.root / "requests"
+        self.set_latest(TAG)
+        self.files = self.root / "download" / TAG
+        self.files.mkdir(parents=True)
+        self.manifest = self.files / "SHA256SUMS"
+        self.archive = self.files / CLI
         with zipfile.ZipFile(self.archive, "w") as archive:
             for platform in ("linux-x64", "macos-arm64", "macos-x64"):
                 archive.writestr(f"bin/tailsync-{platform}", platform)
-        self.manifest.write_text(f"{digest(self.archive)}  {CLI}\n")
-        self.publish()
+        (self.files / APPIMAGE).write_bytes(b"portable app")
+        self.manifest.write_text(
+            "".join(f"{digest(self.files / name)}  {name}\n" for name in (CLI, APPIMAGE))
+        )
 
     def stub(self, name, script):
         path = self.bin / name
         path.write_text("#!/bin/sh\nset -eu\n" + script + "\n")
         path.chmod(0o755)
 
-    def publish(self, *, single=False, draft=False, tag=TAG, filename=CLI):
-        release = {
-            "tag_name": tag,
-            "draft": draft,
-            "prerelease": "-" in tag,
-            "published_at": "2026-02-02T00:00:00Z",
-            "assets": [
-                {"id": i, "name": name, "state": "uploaded", "digest": f"sha256:{digest(path)}"}
-                for i, name, path in ((1, "SHA256SUMS", self.manifest), (2, filename, self.archive))
-            ],
-        }
-        older = dict(release, published_at="2026-01-01T00:00:00Z", tag_name="v1.0.0")
-        newer = dict(release, published_at="2026-02-03T00:00:00Z", draft=True, tag_name="v2.0.0")
-        (self.root / "release.json").write_text(
-            json.dumps(release if single else [newer, older, release])
-        )
+    def set_latest(self, tag):
+        encoded = tag.replace("+", "%2B")
+        self.latest.write_text(f"https://github.com/Fred-Ko/tailsync/releases/tag/{encoded}")
 
-    def install(self, *args, success=True, system="Linux", cpu="x86_64", token="test_token"):
-        env = {
-            "HOME": str(self.root),
-            "PATH": str(self.bin),
-            "TMPDIR": str(self.temp),
-            "GH_TOKEN": token,
-            "SYSTEM": system,
-            "CPU": cpu,
-        }
+    def install(self, *args, success=True, system="Linux", cpu="x86_64", token=""):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", *args],
             check=False,
@@ -112,68 +99,73 @@ class CurlInstall(unittest.TestCase):
             cwd=self.root,
             capture_output=True,
             text=True,
-            env=env,
-            timeout=15,
+            env={
+                "HOME": str(self.root),
+                "PATH": str(self.bin),
+                "TMPDIR": str(self.temp),
+                "GH_TOKEN": token,
+                "SYSTEM": system,
+                "CPU": cpu,
+            },
+            timeout=40,
         )
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
-        if token:
-            self.assertNotIn(token, result.stdout + result.stderr)
+        self.assertNotIn("test_token", result.stdout + result.stderr)
         self.assertEqual(list(self.temp.iterdir()), [])
         self.assertEqual(list(self.root.rglob(".tailsync.*")), [])
         return result
 
-    def test_newest_published_includes_prereleases_and_skips_draft(self):
+    def test_default_installs_app_and_cli_from_one_public_release(self):
         self.assertIn(TAG, self.install().stdout)
         self.assertEqual(self.target.read_text(), "linux-x64")
+        self.assertEqual(self.app.read_bytes(), b"portable app")
         self.assertTrue(self.target.stat().st_mode & 0o111)
-        self.install()
-        self.assertEqual(self.target.read_text(), "linux-x64")
+        self.assertTrue(self.app.stat().st_mode & 0o111)
+        urls = self.requests.read_text().splitlines()
+        self.assertEqual(urls[0], "https://github.com/Fred-Ko/tailsync/releases/latest")
+        self.assertEqual(len(urls), 4)
+        self.assertTrue(all(f"/download/{TAG}/" in url for url in urls[1:]))
+        self.install(token="test_token")
 
-    def test_mac_architecture_and_tag_with_build_number(self):
-        self.publish(single=True)
+    def test_mac_cli_only_uses_pinned_tag_and_correct_architecture(self):
+        self.latest.unlink()
         for cpu, platform in (("arm64", "macos-arm64"), ("x86_64", "macos-x64")):
             prefix = self.root / f"설치 위치 {cpu}"
-            self.install("--prefix", prefix, "--tag", TAG, system="Darwin", cpu=cpu)
+            self.install("--cli", "--prefix", prefix, "--tag", TAG, system="Darwin", cpu=cpu)
             self.assertEqual((prefix / "bin/tailsync").read_text(), platform)
-        self.assertIn(f"/releases/tags/{TAG}", (self.root / "requests").read_text())
+            self.assertFalse((prefix / "Applications").exists())
+        self.assertNotIn("/latest", self.requests.read_text())
 
-    def test_curl_without_gh_keeps_token_out_of_arguments(self):
-        (self.bin / "gh").unlink()
-        self.stub("curl", CURL)
-        self.install()
-        self.assertEqual(self.target.read_text(), "linux-x64")
+    def test_desktop_only_and_version_alias(self):
+        self.install("--desktop", "--version", TAG)
+        self.assertEqual(self.app.read_bytes(), b"portable app")
+        self.assertFalse(self.target.exists())
 
-    def test_netrc_works_when_gh_is_not_signed_in(self):
-        self.stub("gh", "exit 1")
-        self.stub("curl", CURL)
-        (self.root / ".netrc").touch(mode=0o600)
-        self.install(token="")
-        self.assertEqual(self.target.read_text(), "linux-x64")
-
-    def test_stable_only_accepts_a_published_stable_release(self):
-        self.publish(single=True)
+    def test_stable_rejects_rc_even_if_github_marks_it_latest(self):
         self.assertIn("정식 릴리스", self.install("--stable", success=False).stderr)
+        self.assertFalse(self.target.exists())
+        self.assertNotIn("SHA256SUMS", self.requests.read_text())
+        tag = "v1.2.3+build.16"
+        self.set_latest(tag)
+        stable = self.files.parent / tag
+        stable.mkdir()
         name = "TailSync_1.2.3_cli.zip"
-        self.manifest.write_text(f"{digest(self.archive)}  {name}\n")
-        self.publish(single=True, tag="v1.2.3+build.16", filename=name)
-        self.assertIn("v1.2.3+build.16", self.install("--stable").stdout)
-        self.assertIn("/releases/latest", (self.root / "requests").read_text())
+        shutil.copyfile(self.archive, stable / name)
+        (stable / "SHA256SUMS").write_text(f"{digest(self.archive)}  {name}\n")
+        self.assertIn(tag, self.install("--stable", "--cli").stdout)
 
     @unittest.skipUnless(os.environ.get("TAILSYNC_RELEASE_DIR"), "실제 배포 파일이 필요합니다.")
     def test_packaged_cli_and_linux_desktop(self):
-        # 배포 전 실제 ZIP, DEB, 체크섬을 설치기에 통과시킨다. 네트워크만 대체한다.
-        release = Path(os.environ["TAILSYNC_RELEASE_DIR"])
+        release = Path(os.environ["TAILSYNC_RELEASE_DIR"]).resolve()
         (cli,) = release.glob("TailSync_*_cli.zip")
         tag = f"v{cli.name.split('_')[1]}+build.1"
-        shutil.copyfile(release / "SHA256SUMS", self.manifest)
-        shutil.copyfile(cli, self.archive)
-        self.publish(filename=cli.name, tag=tag)
+        self.set_latest(tag)
+        (self.files.parent / tag).symlink_to(release, target_is_directory=True)
+        for cmd in ("ar", "tar", "gzip", "rpm2archive"):
+            (self.bin / cmd).symlink_to(shutil.which(cmd))
         self.install()
         with zipfile.ZipFile(cli) as archive:
             self.assertEqual(self.target.read_bytes(), archive.read("bin/tailsync-linux-x64"))
-
-        for cmd in ("ar", "tar", "gzip", "rpm2archive"):
-            (self.bin / cmd).symlink_to(shutil.which(cmd))
         for option, suffix in (
             ("--deb", "amd64.deb"),
             ("--rpm", "x86_64.rpm"),
@@ -181,8 +173,6 @@ class CurlInstall(unittest.TestCase):
         ):
             with self.subTest(option=option):
                 (package,) = release.glob(f"TailSync_*_{suffix}")
-                shutil.copyfile(package, self.archive)
-                self.publish(filename=package.name, tag=tag)
                 prefix = self.root / f"설치 위치 {option}"
                 self.install(option, "--prefix", prefix)
                 app = prefix / "lib/TailSync"
@@ -197,55 +187,64 @@ class CurlInstall(unittest.TestCase):
                     self.assertIn(f"Icon={app}/icon.png", menu)
                 self.assertTrue(program.stat().st_mode & 0o111)
                 self.assertIn(f'"{program}"', menu)
-
-    def test_desktop_falls_back_to_appimage_without_unpackers(self):
-        name = "TailSync_1.2.3-rc.4_amd64.AppImage"
-        self.archive.write_bytes(b"portable app")
-        self.manifest.write_text(f"{digest(self.archive)}  {name}\n")
-        self.publish(filename=name)
-        self.install("--desktop")
-        self.assertEqual(
-            (self.root / ".local/lib/TailSync/TailSync.AppImage").read_bytes(), b"portable app"
-        )
+                self.assertFalse((prefix / "bin/tailsync").exists())
 
     def test_linux_packages_are_x86_64_only(self):
-        for option in ("--deb", "--rpm", "--appimage", "--desktop"):
+        for option in ("--deb", "--rpm", "--appimage", "--desktop", "--cli"):
             for cpu in ("arm64", "aarch64"):
                 self.install(option, cpu=cpu, success=False)
         for option in ("--deb", "--rpm", "--appimage"):
             self.install(option, system="Darwin", success=False)
         self.install("--appimage", "--deb", success=False)
-        self.assertFalse((self.root / "requests").exists())
+        self.install("--desktop", "--cli", success=False)
+        self.assertFalse(self.requests.exists())
 
     def test_corruption_or_invalid_checksum_list_preserves_existing_install(self):
         self.target.write_bytes(b"previous")
-        for path in (self.archive, self.manifest):
-            old = path.read_bytes()
-            path.write_bytes(b"damaged")
-            self.assertIn("SHA-256", self.install(success=False).stderr)
-            path.write_bytes(old)
         row = self.manifest.read_text()
-        for invalid in (row + row, row.replace(CLI, CLI + ".other"), "0" * 64 + "  " + CLI):
+        for invalid in (
+            "",
+            row + row,
+            row.replace(CLI, CLI + ".other"),
+            "0" * 64 + "  " + CLI,
+            "xyz  " + CLI,
+        ):
             self.manifest.write_text(invalid)
-            self.publish()
             self.assertIn("SHA256SUMS", self.install(success=False).stderr)
+        self.manifest.write_text(row)
+        self.archive.write_bytes(b"damaged")
+        self.assertIn("SHA-256", self.install(success=False).stderr)
         self.assertEqual(self.target.read_bytes(), b"previous")
+
+    def test_corrupt_desktop_or_missing_download_keeps_both_previous_files(self):
+        self.install()
+        self.target.write_bytes(b"old CLI")
+        (self.files / APPIMAGE).write_bytes(b"damaged")
+        self.assertIn("SHA-256", self.install(success=False).stderr)
+        (self.files / APPIMAGE).unlink()
+        self.install(success=False)
+        self.assertEqual(self.target.read_bytes(), b"old CLI")
+        self.assertEqual(self.app.read_bytes(), b"portable app")
 
     def test_incomplete_archive_preserves_existing_install(self):
         self.target.write_bytes(b"previous")
         with zipfile.ZipFile(self.archive, "w") as archive:
             archive.writestr("bin/tailsync-macos-arm64", b"wrong")
         self.manifest.write_text(f"{digest(self.archive)}  {CLI}\n")
-        self.publish()
-        self.install(success=False)
+        self.install("--cli", success=False)
         self.assertEqual(self.target.read_bytes(), b"previous")
 
-    def test_reject_draft_and_mismatched_tag(self):
-        self.publish(single=True, draft=True)
-        self.install("--tag", TAG, success=False)
-        self.publish(single=True)
-        self.install("--tag", "v1.2.3", success=False)
-        self.assertFalse(self.target.exists())
+    def test_reject_unexpected_redirect_or_tag_before_downloading(self):
+        for url in (
+            "https://example.org/releases/tag/v1.2.3",
+            "https://github.com/Fred-Ko/tailsync/releases",
+        ):
+            self.latest.write_text(url)
+            self.install(success=False)
+        for tag in ("v1.2.3/../", "v1.2.3%2Fother", "v1.2.3?x", "v1.2.3\nv1.2.4"):
+            self.set_latest(tag)
+            self.install(success=False)
+        self.assertNotIn("/download/", self.requests.read_text())
 
     def test_reject_unsafe_input_before_network(self):
         self.install("--tag", "../other", success=False)
@@ -258,4 +257,4 @@ class CurlInstall(unittest.TestCase):
         self.target.symlink_to(self.archive)
         self.install(success=False)
         self.assertTrue(self.target.is_symlink())
-        self.assertFalse((self.root / "requests").exists())
+        self.assertFalse(self.requests.exists())

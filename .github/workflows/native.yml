@@ -232,8 +232,12 @@ jobs:
           # 푸시마다 실행 번호가 올라가며 같은 실행을 재시도하면 번호가 유지된다.
           tag="v${VERSION}+build.${GITHUB_RUN_NUMBER}"
           api="repos/$GH_REPO"
-          prerelease=false
-          if [[ "$VERSION" == *-* ]]; then prerelease=true; fi
+          # 오래 걸린 이전 빌드가 최신 설치 대상을 되돌리지 않도록 한다.
+          head_sha=$(gh api "$api/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::main에 새 커밋이 있어 이전 빌드의 게시를 건너뜁니다."
+            exit 0
+          fi
 
           # 이미 존재하는 태그에는 --target이 적용되지 않으므로 별도로 확인한다.
           ref=$(gh api "$api/git/matching-refs/tags/$tag" |
@@ -246,30 +250,23 @@ jobs:
           sed -e "s/__SHA__/$GITHUB_SHA/g" -e "s/__TAG__/$tag/g" > "$RUNNER_TEMP/notes" <<'MARKDOWN'
           ## macOS와 Linux에서 설치
 
-          저장소 읽기 권한이 필요합니다. `.netrc`에 GitHub 원본 파일과 API 인증이 설정돼 있으면 아래 한 줄로 설치합니다.
-
           ```sh
-          curl -fsSn https://raw.githubusercontent.com/Fred-Ko/tailsync/main/install.sh | sh
+          curl -fsSL https://github.com/Fred-Ko/tailsync/releases/latest/download/install.sh | sh
           ```
 
-          `gh`에 로그인한 환경에서는 다음 한 줄을 사용하세요.
-
-          ```sh
-          curl -fsS "$(gh api repos/Fred-Ko/tailsync/contents/install.sh -q.download_url)" | sh
-          ```
-
-          기본값은 사전 릴리스를 포함한 최신 CLI를 `~/.local/bin/tailsync`에 설치합니다.
-          마지막 `sh`를 바꾸면 앱이나 특정 빌드를 선택할 수 있습니다.
+          최신 데스크톱 앱과 CLI(`~/.local/bin/tailsync`)를 함께 설치합니다. GitHub 로그인과 관리자 권한은 필요하지 않습니다.
+          버전에 `-rc`가 붙은 빌드는 출시 후보입니다. 마지막 `sh`를 바꿔 설치 대상을 선택할 수 있습니다.
 
           | 설치 대상 | 명령 끝부분 |
           | --- | --- |
-          | 데스크톱 앱 자동 선택 | `sh -s -- --desktop` |
+          | 데스크톱 앱만 | `sh -s -- --desktop` |
+          | CLI만 | `sh -s -- --cli` |
           | Linux AppImage | `sh -s -- --appimage` |
           | Linux RPM | `sh -s -- --rpm` |
           | Linux DEB | `sh -s -- --deb` |
           | 이 빌드로 고정 | `sh -s -- --tag __TAG__` |
 
-          - Mac 앱은 `~/Applications`에 설치됩니다. 기존 앱은 덮어쓰지 않습니다.
+          - Mac 앱은 `~/Applications`에 설치됩니다. 업데이트하기 전에 실행 중인 TailSync를 종료하세요.
           - Mac용 파일에는 무결성 검사용 자체 서명을 적용했습니다. Apple Developer ID 서명과 공증은 적용되지 않았습니다.
           - Linux는 **x86_64 전용**입니다. ARM은 지원하지 않습니다. RPM은 `rpm2archive`와 `tar`, DEB는 `ar`, `tar`, `gzip`으로 사용자 폴더에 풉니다.
           - RPM과 DEB는 GTK 3, WebKitGTK 4.1, GStreamer가 필요합니다. 패키지 관리자로 설치하려면 아래 파일을 직접 내려받으세요.
@@ -301,4 +298,8 @@ jobs:
             jq -r '.[] | select(.state == "uploaded") | "\(.digest)  \(.name)"' |
             sed 's/^sha256://' | sort > "$RUNNER_TEMP/uploaded"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/uploaded"
-          gh release edit "$tag" --draft=false --prerelease="$prerelease"
+          # GitHub의 사전 릴리스는 latest/download 주소를 사용할 수 없다.
+          # 실제 버전과 RC 표기는 태그, 제목, 앱에 유지한다.
+          gh release edit "$tag" --draft=false --prerelease=false --latest
+          curl -qfsSL --proto '=https' --retry 5 --retry-all-errors --max-time 60 \
+            "https://github.com/$GH_REPO/releases/latest/download/install.sh" | cmp - install.sh
