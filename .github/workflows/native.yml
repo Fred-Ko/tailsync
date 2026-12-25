@@ -11,8 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        os: [ubuntu-24.04, windows-latest, macos-26-intel]
+    # 실행기 배정 실패로 재실행하면 다른 Mac 풀을 사용한다. 빌드 대상은 두 CPU 모두 유지한다.
+    runs-on: ${{ matrix.os == 'macos-26-intel' && github.run_attempt > 1 && 'macos-latest' || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -46,7 +47,7 @@ jobs:
           lipo target/release/tailsync-x86_64-apple-darwin -verify_arch x86_64
       - uses: actions/upload-artifact@v4
         with:
-          name: cli-${{ matrix.os }}
+          name: cli-${{ runner.os }}
           if-no-files-found: error
           path: |
             target/release/tailsync
@@ -87,7 +88,7 @@ jobs:
           - os: windows-latest
             target: aarch64-pc-windows-msvc
             format: nsis
-          - os: macos-latest
+          - os: macos-26-intel
             target: universal-apple-darwin
             format: app,dmg
           - os: ubuntu-24.04
@@ -95,7 +96,7 @@ jobs:
             format: deb,rpm,appimage
             upload: linux-packages
             container: rust:bookworm
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26-intel' && github.run_attempt > 1 && 'macos-latest' || matrix.os }}
     container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v4

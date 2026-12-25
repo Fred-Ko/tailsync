@@ -25,10 +25,10 @@ class ReleasePackaging(unittest.TestCase):
         self.write("bin/tailsync", "launcher")
         self.write("install.sh", "#!/bin/sh\n")
         for name in (
-            "cli-ubuntu-24.04/tailsync",
-            "cli-windows-latest/tailsync.exe",
-            "cli-macos-latest/tailsync-aarch64-apple-darwin",
-            "cli-macos-latest/tailsync-x86_64-apple-darwin",
+            "cli-Linux/tailsync",
+            "cli-Windows/tailsync.exe",
+            "cli-macOS/tailsync-aarch64-apple-darwin",
+            "cli-macOS/tailsync-x86_64-apple-darwin",
             "desktop-x86_64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_x64-setup.exe",
             "desktop-aarch64-pc-windows-msvc/nsis/TailSync_1.2.3-rc.4_arm64-setup.exe",
             "desktop-x86_64-unknown-linux-gnu/deb/TailSync_1.2.3-rc.4_amd64.deb",

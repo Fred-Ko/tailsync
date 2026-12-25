@@ -36,13 +36,13 @@ def required(path: Path) -> Path:
 
 def package_cli(root: Path, artifacts: Path, destination: Path) -> None:
     # Actions에서 압축을 풀면 Unix 실행 권한이 사라질 수 있다.
-    mac = artifacts / "cli-macos-latest"
+    mac = artifacts / "cli-macOS"
     programs = {
         "tailsync": root / "bin/tailsync",
-        "tailsync-linux-x64": artifacts / "cli-ubuntu-24.04/tailsync",
+        "tailsync-linux-x64": artifacts / "cli-Linux/tailsync",
         "tailsync-macos-arm64": mac / "tailsync-aarch64-apple-darwin",
         "tailsync-macos-x64": mac / "tailsync-x86_64-apple-darwin",
-        "tailsync-windows-x64.exe": artifacts / "cli-windows-latest/tailsync.exe",
+        "tailsync-windows-x64.exe": artifacts / "cli-Windows/tailsync.exe",
     }
     with zipfile.ZipFile(destination, "x") as archive:
         for name, source in programs.items():
