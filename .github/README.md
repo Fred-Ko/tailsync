@@ -1,31 +1,129 @@
+<div align="center">
+
+<img src="../apps/desktop/src-tauri/icons/128x128@2x.png" alt="TailSync's red origami chameleon" width="112" height="112">
+
 # TailSync
 
-Tailscale에 연결된 기기끼리 폴더를 동기화하는 데스크톱 앱과 CLI입니다.
+**Private folder sync for your Tailscale devices.**
 
-## 설치
+[Download](https://github.com/Fred-Ko/tailsync/releases/latest) · [First sync](#sync-your-first-folder) · [CLI](#command-line) · [Contribute](CONTRIBUTING.md)
+
+[![Build and tests][ci-badge]][ci] [![License][license-badge]](../LICENSE)
+
+</div>
+
+Edit a project on your laptop and pick it up on your workstation.
+
+TailSync watches the folders you choose and syncs changes across macOS, Windows, and Linux over your existing [Tailscale](https://tailscale.com/) network.
+
+There's no separate TailSync account or storage server to set up.
+
+- **Control each share.** Sync both ways, or send from one device to a receive-only folder on another.
+- **Reuse existing data.** TailSync can rebuild duplicate files from local content and resume interrupted transfers.
+- **Review changes.** Inspect large deletions before they propagate, compare conflicts, and restore archived versions.
+
+## Install
+
+### macOS and Linux
 
 ```sh
 curl -fsSL https://github.com/Fred-Ko/tailsync/releases/latest/download/install.sh | sh
 ```
 
-macOS와 Linux에서 최신 앱과 CLI를 함께 설치합니다. GitHub 로그인과 관리자 권한은 필요하지 않습니다. 앱을 종료한 뒤 같은 명령을 다시 실행하면 업데이트할 수 있습니다.
+The [installer](../install.sh) verifies the download against `SHA256SUMS` and installs the desktop app and CLI for the current user.
 
-- **macOS 14 이상**에서 Apple Silicon과 Intel을 지원합니다. 앱은 `~/Applications/TailSync.app`에 설치됩니다. 현재 Mac 빌드에는 자체 서명을 적용하며 Apple Developer ID 서명과 공증은 적용하지 않습니다.
-- **Linux x86_64**에서는 시스템에 맞춰 RPM, DEB 또는 AppImage를 선택하고 사용자 앱 메뉴에 등록합니다. Linux ARM은 지원하지 않습니다. RPM과 DEB에는 GTK 3, WebKitGTK 4.1, GStreamer가 필요합니다.
-- **Windows**에서는 [최신 릴리스](https://github.com/Fred-Ko/tailsync/releases/latest)에서 x64 또는 ARM64용 설치 파일을 받으세요.
+No GitHub login or administrator access is required.
 
-CLI는 `~/.local/bin/tailsync`에 설치됩니다. `~/.local/bin/tailsync --version`으로 버전을 확인할 수 있습니다.
+Quit TailSync from the tray or menu bar and run the same command to update.
 
-### 설치 옵션
+### Windows and manual downloads
 
-마지막 `sh`를 아래처럼 바꾸면 원하는 항목만 설치할 수 있습니다.
+Choose an installer from the [latest release](https://github.com/Fred-Ko/tailsync/releases/latest).
 
-| 설치 대상 | 명령 끝부분 |
-| --- | --- |
-| 데스크톱 앱만 | `sh -s -- --desktop` |
-| CLI만 | `sh -s -- --cli` |
-| Linux AppImage | `sh -s -- --appimage` |
-| Linux RPM | `sh -s -- --rpm` |
-| Linux DEB | `sh -s -- --deb` |
+| System    | Architecture            | Download                 |
+| --------- | ----------------------- | ------------------------ |
+| macOS 14+ | Apple Silicon and Intel | Universal DMG or app ZIP |
+| Windows   | x64 or ARM64            | Matching `setup.exe`     |
+| Linux     | x86_64                  | AppImage, RPM, or DEB    |
 
-[최신 빌드](https://github.com/Fred-Ko/tailsync/releases/latest)에는 출시 후보 버전(RC)이 포함될 수 있습니다. 설치기는 같은 빌드의 `SHA256SUMS`와 다운로드한 파일을 대조합니다. 설치 전에 [스크립트](https://github.com/Fred-Ko/tailsync/blob/main/install.sh)를 확인할 수 있습니다.
+Releases marked `-rc` are release candidates, including those labeled **Latest** on GitHub.
+
+Mac builds use ad hoc signing and have no Apple Developer ID signature or notarization.
+
+<details>
+<summary>Installer options and locations</summary>
+
+Replace the final `sh` in the command above to choose what to install.
+
+| Install                            | End the command with  |
+| ---------------------------------- | --------------------- |
+| Desktop app only                   | `sh -s -- --desktop`  |
+| CLI only                           | `sh -s -- --cli`      |
+| Linux AppImage                     | `sh -s -- --appimage` |
+| Linux RPM                          | `sh -s -- --rpm`      |
+| Linux DEB                          | `sh -s -- --deb`      |
+| Only if the latest build is stable | `sh -s -- --stable`   |
+
+- **macOS** places the app in `~/Applications/TailSync.app`.
+- **Linux** selects an available format and registers TailSync in the application menu.
+- **RPM and DEB** packages require GTK 3, WebKitGTK 4.1, and GStreamer.
+- Use your system package manager if you need to install these dependencies.
+- **Linux ARM** is currently unsupported.
+
+</details>
+
+---
+
+## Sync your first folder
+
+Install TailSync and sign in to Tailscale on both devices.
+
+Check that both devices can reach each other on your tailnet using TailSync's default TCP port `7445`.
+
+If the app opens in Korean, press `⌘,` on macOS or `Ctrl+,` on Windows and Linux, then select **English** in the first dropdown.
+
+1. **On the first device**, choose **Add folder**, select an empty test folder, and give it a name.
+2. Open **Share folder**, pick the other device, and choose **Read remote fingerprint**.
+3. Compare all 64 characters with **My fingerprint** on the other device, then choose **Send request** if they match.
+4. **On the second device**, open **Incoming requests**, verify the sender's fingerprint, choose an empty destination, and select **Accept share**.
+5. Create `hello.txt` in the first folder and check that it appears on the second device.
+
+Closing the window leaves sync running in the background.
+
+### Before using important files
+
+- Keep an independent backup. Deletions can propagate to other devices.
+- Large deletions require review by default. Ordinary deletions can still sync automatically.
+- Leave the hidden `.tailsync` directory in place. It holds sync state, partial transfers, and archived versions.
+- Version history covers files replaced or deleted by incoming changes and conflict copies. It does not capture every local save.
+
+---
+
+## Command line
+
+The desktop app and CLI share the same per-user state.
+
+With the app running, inspect your devices and sync status on macOS or Linux.
+
+```sh
+~/.local/bin/tailsync devices
+~/.local/bin/tailsync status
+```
+
+Run `tailsync --help` for the full command list if `~/.local/bin` is on your `PATH`.
+
+## Contribute
+
+See the [contributing guide](CONTRIBUTING.md) for setup, testing, and safe reproduction steps.
+
+[Report a problem or suggest a feature](https://github.com/Fred-Ko/tailsync/issues/new/choose) using fictional file names and device labels.
+
+## License
+
+TailSync is licensed under the [Apache License, Version 2.0](../LICENSE).
+
+TailSync is an independent project and is not affiliated with Tailscale Inc.
+
+[ci]: https://github.com/Fred-Ko/tailsync/actions/workflows/native.yml
+[ci-badge]: https://github.com/Fred-Ko/tailsync/actions/workflows/native.yml/badge.svg?branch=main
+[license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue

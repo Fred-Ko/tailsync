@@ -249,31 +249,35 @@ jobs:
           fi
 
           sed -e "s/__SHA__/$GITHUB_SHA/g" -e "s/__TAG__/$tag/g" > "$RUNNER_TEMP/notes" <<'MARKDOWN'
-          ## macOS와 Linux에서 설치
+          ## Install on macOS or Linux
 
           ```sh
           curl -fsSL https://github.com/Fred-Ko/tailsync/releases/latest/download/install.sh | sh
           ```
 
-          최신 데스크톱 앱과 CLI(`~/.local/bin/tailsync`)를 함께 설치합니다. GitHub 로그인과 관리자 권한은 필요하지 않습니다.
-          버전에 `-rc`가 붙은 빌드는 출시 후보입니다. 마지막 `sh`를 바꿔 설치 대상을 선택할 수 있습니다.
+          This installs the latest desktop app and CLI (`~/.local/bin/tailsync`) for your user account.
+          Quit TailSync from the tray or menu bar before running the command again to update.
 
-          | 설치 대상 | 명령 끝부분 |
+          Builds marked `-rc` are release candidates, including those labeled **Latest**.
+          To select a package, replace the final `sh` in the command above.
+
+          | Install | End the command with |
           | --- | --- |
-          | 데스크톱 앱만 | `sh -s -- --desktop` |
-          | CLI만 | `sh -s -- --cli` |
+          | Desktop app only | `sh -s -- --desktop` |
+          | CLI only | `sh -s -- --cli` |
           | Linux AppImage | `sh -s -- --appimage` |
           | Linux RPM | `sh -s -- --rpm` |
           | Linux DEB | `sh -s -- --deb` |
-          | 이 빌드로 고정 | `sh -s -- --tag __TAG__` |
+          | This specific build | `sh -s -- --tag __TAG__` |
 
-          - Mac 앱은 `~/Applications`에 설치됩니다. 업데이트하기 전에 실행 중인 TailSync를 종료하세요.
-          - Mac용 파일에는 무결성 검사용 자체 서명을 적용했습니다. Apple Developer ID 서명과 공증은 적용되지 않았습니다.
-          - Linux는 **x86_64 전용**입니다. ARM은 지원하지 않습니다. RPM은 `rpm2archive`와 `tar`, DEB는 `ar`, `tar`, `gzip`으로 사용자 폴더에 풉니다.
-          - RPM과 DEB는 GTK 3, WebKitGTK 4.1, GStreamer가 필요합니다. 패키지 관리자로 설치하려면 아래 파일을 직접 내려받으세요.
-          - Windows에서는 아래의 CPU에 맞는 `setup.exe`를 사용하세요.
+          - **macOS 14+** uses a universal build for Apple Silicon and Intel in `~/Applications`. It is ad hoc signed without Apple Developer ID signing or notarization.
+          - **Linux x86_64** supports AppImage, RPM, and DEB. The installer uses `rpm2archive` and `tar` for RPM, or `ar`, `tar`, and `gzip` for DEB.
+          - **RPM and DEB** require GTK 3, WebKitGTK 4.1, and GStreamer. Use your package manager for a system-wide install.
+          - **Windows** users can download the x64 or ARM64 installer ending in `setup.exe` below.
 
-          커밋 `__SHA__`에서 빌드했습니다. 직접 내려받은 파일은 `SHA256SUMS`로 확인하세요.
+          [First sync](https://github.com/Fred-Ko/tailsync#sync-your-first-folder) · [Source](https://github.com/Fred-Ko/tailsync/tree/__SHA__)
+
+          Verify manual downloads against `SHA256SUMS`.
           MARKDOWN
 
           if existing=$(gh release view "$tag" --json isDraft,targetCommitish,url); then
@@ -287,7 +291,7 @@ jobs:
             fi
           else
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "TailSync $VERSION · 빌드 $GITHUB_RUN_NUMBER" \
+              --title "TailSync $VERSION · Build $GITHUB_RUN_NUMBER" \
               --notes-file "$RUNNER_TEMP/notes"
           fi
 

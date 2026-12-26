@@ -23,19 +23,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Documentation, notices and benchmark reports
-docs/
-/benchmarks/
-*.[mM][dD]
-!.github/README.md
-*.[mM][dD][xX]
-*.markdown
-*.rst
-*.txt
-*.pdf
-*.doc
-*.docx
-*.odt
-*.pptx
-*.xlsx
-LICENSE
+# Local planning notes and generated reports
+AGENTS.md
+/product.md
+/benchmarks/results/
+/docs/*.zip

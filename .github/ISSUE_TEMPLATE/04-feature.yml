@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement to a specific TailSync workflow.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task, the devices involved, and what gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: desired
+    attributes:
+      label: Desired behavior
+      description: Give a concrete example using fictional file and device names.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround
+      description: What have you tried, and where does it fall short?
+  - type: textarea
+    id: safety
+    attributes:
+      label: Existing files and other devices
+      description: If relevant, describe how the feature should handle conflicts, deletion, or offline peers.
