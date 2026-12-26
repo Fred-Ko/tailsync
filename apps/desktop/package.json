@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
+    "icons": "tauri icon app-icon.png",
     "lint": "oxlint --deny-warnings src tests vite.config.ts",
     "format": "prettier --write src tests index.html vite.config.ts .oxlintrc.json",
     "format:check": "prettier --check src tests index.html vite.config.ts .oxlintrc.json",

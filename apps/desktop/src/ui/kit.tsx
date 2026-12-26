@@ -2,6 +2,13 @@ import { StatusBar } from './StatusBar'
 import type { ReactNode } from 'react'
 import { CheckCircle2, ChevronDown, Info, TriangleAlert, CircleX } from 'lucide-react'
 import { useDesktop } from '../app/workspace'
+import appIcon from '../../src-tauri/icons/128x128.png'
+
+export function AppIcon({ size }: { size: number }) {
+  return (
+    <img className="app-icon" src={appIcon} width={size} height={size} alt="" draggable={false} />
+  )
+}
 
 export function FolderIcon({ size = 26 }: { size?: number }) {
   return (

@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { version } from '../../package.json'
 import { update } from '../api'
 import { confirmAction } from '../confirm'
-import { Banner, Check, End, Field, FolderIcon, Meter, Page, Row, Select } from '../ui/kit'
+import { AppIcon, Banner, Check, End, Field, FolderIcon, Meter, Page, Row, Select } from '../ui/kit'
 import { useDesktop } from './workspace'
 
 function ThemeChoices() {
@@ -53,7 +53,7 @@ export function SettingsPage() {
     )
   if (route.view === 'about')
     return (
-      <Page title={t('정보', 'About')} subtitle="TailSync">
+      <Page title={t('정보', 'About')} subtitle="TailSync" tools={<AppIcon size={36} />}>
         <Row label={t('버전', 'Version')}>{version}</Row>
         <Row label={t('서명된 업데이트', 'Updates')}>
           {channel ? (

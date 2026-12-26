@@ -288,6 +288,10 @@
   overflow: auto;
   user-select: text;
 }
+.app-icon {
+  flex: none;
+  border-radius: 22%;
+}
 .splash {
   height: 100%;
   display: flex;

@@ -3,6 +3,26 @@ import { test } from 'node:test'
 import { focusNext, desktop, fixture, button, folder, waitForPending } from './fixture.mjs'
 import './flows.mjs'
 
+test('시작 화면과 정보 화면은 번들에 포함된 앱 아이콘을 표시한다', async (t) => {
+  const page = await desktop(t, { offline: true })
+  const favicon = await page.locator('link[rel="icon"]').evaluate((link) => link.href)
+  const iconSource = () =>
+    page.locator('img.app-icon').evaluate(async (image) => {
+      await image.decode()
+      return image.currentSrc
+    })
+  await button(page, '다시 시작').waitFor()
+  assert.equal(await iconSource(), favicon)
+  await page.evaluate(() => {
+    window.testApp.offline = false
+  })
+  await button(page, '다시 시작').click()
+  await folder(page, '자료').waitFor()
+  await page.keyboard.press('Control+,')
+  await button(page.locator('.sidebar'), '정보').click()
+  assert.equal(await iconSource(), favicon)
+})
+
 test('엔진 시작 오류에서 재시도하고 한글 조합 중에는 단축키를 무시한다', async (t) => {
   const page = await desktop(t, { offline: true })
   await page.getByText('시험 엔진 연결 실패').waitFor()

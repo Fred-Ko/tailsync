@@ -13,6 +13,7 @@ INSTALLER = Path(__file__).resolve().parents[2] / "install.sh"
 TAG = "v1.2.3-rc.4+build.15"
 CLI = "TailSync_1.2.3-rc.4_cli.zip"
 APPIMAGE = "TailSync_1.2.3-rc.4_amd64.AppImage"
+ICON = "TailSync_1.2.3-rc.4_icon.png"
 
 # 실제 GitHub가 '+'를 %2B로 인코딩해 리다이렉트하는 경우도 포함한다.
 CURL = r"""
@@ -140,6 +141,24 @@ class CurlInstall(unittest.TestCase):
         self.install("--desktop", "--version", TAG)
         self.assertEqual(self.app.read_bytes(), b"portable app")
         self.assertFalse(self.target.exists())
+        menu = (self.root / ".local/share/applications/TailSync.desktop").read_text()
+        self.assertIn("Icon=folder-sync\n", menu)
+
+    def test_appimage_uses_verified_icon_and_rejects_corrupt_update(self):
+        icon = self.files / ICON
+        icon.write_bytes(b"menu icon")
+        with self.manifest.open("a") as manifest:
+            manifest.write(f"{digest(icon)}  {ICON}\n")
+        self.install("--appimage")
+        installed = self.app.parent / "icon.png"
+        menu = (self.root / ".local/share/applications/TailSync.desktop").read_text()
+        self.assertIn(f"Icon={installed}\n", menu)
+        self.assertEqual(installed.read_bytes(), b"menu icon")
+        icon.write_bytes(b"damaged")
+        self.app.write_bytes(b"previous version")
+        self.assertIn("SHA-256", self.install("--appimage", success=False).stderr)
+        self.assertEqual(installed.read_bytes(), b"menu icon")
+        self.assertEqual(self.app.read_bytes(), b"previous version")
 
     def test_stable_rejects_rc_even_if_github_marks_it_latest(self):
         self.assertIn("정식 릴리스", self.install("--stable", success=False).stderr)
@@ -180,11 +199,13 @@ class CurlInstall(unittest.TestCase):
                 if option == "--appimage":
                     program = app / "TailSync.AppImage"
                     self.assertEqual(digest(program), digest(package))
+                    (icon,) = release.glob("TailSync_*_icon.png")
+                    self.assertEqual(digest(app / "icon.png"), digest(icon))
                 else:
                     program = app / "tailsync-desktop"
-                    self.assertTrue((app / "icon.png").is_file())
                     self.assertTrue((app / "gstreamer-1.0/libgsttauriasset.so").is_file())
-                    self.assertIn(f"Icon={app}/icon.png", menu)
+                self.assertTrue((app / "icon.png").is_file())
+                self.assertIn(f"Icon={app}/icon.png", menu)
                 self.assertTrue(program.stat().st_mode & 0o111)
                 self.assertIn(f'"{program}"', menu)
                 self.assertFalse((prefix / "bin/tailsync").exists())

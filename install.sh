@@ -169,7 +169,14 @@ install_linux() {
         cat "$archive" >"$stage/$program"
         launch="\"$target\""
         if [ ! -w /dev/fuse ]; then launch="env APPIMAGE_EXTRACT_AND_RUN=1 $launch"; fi
-        icon=folder-sync
+        if has_asset icon.png; then
+            download_asset "TailSync_${version}_icon.png"
+            cat "$work/TailSync_${version}_icon.png" >"$stage/icon.png"
+            icon="$dir/icon.png"
+        else
+            # 별도 아이콘이 없던 이전 릴리스와 호환한다.
+            icon=folder-sync
+        fi
     else
         stage_linux_package
         launch="env \"GST_PLUGIN_PATH=$dir/gstreamer-1.0\" \"$target\""
@@ -192,9 +199,9 @@ Categories=Utility;
 EOF
     if [ "$linux_format" != appimage ]; then
         mkdir -p "$dir/gstreamer-1.0"
-        mv -f "$stage/icon.png" "$dir/icon.png"
         mv -f "$stage/gstreamer-1.0/libgsttauriasset.so" "$dir/gstreamer-1.0/libgsttauriasset.so"
     fi
+    if [ -s "$stage/icon.png" ]; then mv -f "$stage/icon.png" "$dir/icon.png"; fi
     mv -f "$stage/$program" "$target"
     mv -f "$launcher" "$data/applications/TailSync.desktop"
     launcher=

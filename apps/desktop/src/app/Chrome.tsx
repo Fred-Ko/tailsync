@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import type { T } from '../model'
+import { AppIcon } from '../ui/kit'
 import { useDesktop } from './workspace'
 import { useShortcuts } from './useShortcuts'
 import { closeWindow, mac, maximizeWindow, minimizeWindow, resizeWindow } from './window'
@@ -64,7 +65,7 @@ export function Splash({ t, error, retry }: { t: T; error: string; retry: () => 
         <span />
       </header>
       <div className="center grow">
-        <img src="/mark.svg" width="56" alt="" />
+        <AppIcon size={64} />
         <h1>TailSync</h1>
         {error ? (
           <>

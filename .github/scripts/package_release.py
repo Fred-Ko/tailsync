@@ -75,6 +75,10 @@ def package(root: Path, artifacts: Path, output: Path) -> str:
     rpm = required(linux / "rpm" / f"TailSync-{version}-1.x86_64.rpm")
     shutil.copyfile(rpm, output / f"{prefix}_x86_64.rpm")
 
+    # AppImage를 실행하지 않고도 사용자 앱 메뉴에 같은 아이콘을 등록한다.
+    icon = required(root / "apps/desktop/src-tauri/icons/128x128.png")
+    shutil.copyfile(icon, output / f"{prefix}_icon.png")
+
     app = required(mac / "macos/TailSync.app.zip")
     with zipfile.ZipFile(app) as archive:
         binary = archive.getinfo("TailSync.app/Contents/MacOS/tailsync-desktop")

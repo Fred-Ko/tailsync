@@ -24,6 +24,7 @@ class ReleasePackaging(unittest.TestCase):
             self.write(name, '[package]\nversion = "1.2.3-rc.4"')
         self.write("bin/tailsync", "launcher")
         self.write("install.sh", "#!/bin/sh\n")
+        self.write("apps/desktop/src-tauri/icons/128x128.png", "menu-icon")
         for name in (
             "cli-Linux/tailsync",
             "cli-Windows/tailsync.exe",
@@ -58,7 +59,8 @@ class ReleasePackaging(unittest.TestCase):
         version = package(self.root, self.inputs, self.output)
         self.assertEqual(version, "1.2.3-rc.4")
         files = sorted(p for p in self.output.iterdir() if p.name != "SHA256SUMS")
-        self.assertEqual(len(files), 9)
+        self.assertEqual(len(files), 10)
+        self.assertEqual((self.output / f"TailSync_{version}_icon.png").read_text(), "menu-icon")
         self.assertIn("x86_64.rpm", (self.output / f"TailSync_{version}_x86_64.rpm").read_text())
         self.assertIn(
             "amd64.AppImage", (self.output / f"TailSync_{version}_amd64.AppImage").read_text()
@@ -101,6 +103,11 @@ class ReleasePackaging(unittest.TestCase):
 
     def test_missing_install_script_blocks_release(self):
         (self.root / "install.sh").unlink()
+        with self.assertRaises(ValueError):
+            package(self.root, self.inputs, self.output)
+
+    def test_missing_menu_icon_blocks_release(self):
+        (self.root / "apps/desktop/src-tauri/icons/128x128.png").unlink()
         with self.assertRaises(ValueError):
             package(self.root, self.inputs, self.output)
 
