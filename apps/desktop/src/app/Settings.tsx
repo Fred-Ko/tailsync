@@ -20,7 +20,8 @@ function ThemeChoices() {
 
 export function SettingsPage() {
   const { t, prefs, go, route, run, say } = useDesktop()
-  const { ko, lang, autostart, setAutostart, theme, channel, autoUpdate, setAutoUpdate } = prefs
+  const { language, lang, autostart, setAutostart, theme, channel, autoUpdate, setAutoUpdate } =
+    prefs
   if (route.view === 'theme') return <Theme />
   if (route.view === 'alerts')
     return (
@@ -98,9 +99,10 @@ export function SettingsPage() {
     >
       <Field label={t('언어', 'Language')}>
         <Select>
-          <select value={ko ? 'ko' : 'en'} onChange={(e) => lang(e.target.value === 'ko')}>
-            <option value="ko">한국어</option>
+          <select value={language} onChange={(e) => lang(e.target.value)}>
+            <option value="system">{t('시스템 언어', 'System language')}</option>
             <option value="en">English</option>
+            <option value="ko">한국어</option>
           </select>
         </Select>
       </Field>

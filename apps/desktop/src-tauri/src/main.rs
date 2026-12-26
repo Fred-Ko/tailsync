@@ -2,6 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod commands;
+mod language;
 mod platform;
 mod tray;
 mod updater;
@@ -30,7 +31,7 @@ fn main() -> Result<()> {
             tray::install(app)?;
             if std::env::args_os().any(|a| a == "--tray") {
                 app.get_webview_window("main")
-                    .context("기본 창을 찾을 수 없습니다")?
+                    .context("The main window is unavailable")?
                     .hide()?;
             }
             Ok(())

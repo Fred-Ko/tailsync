@@ -52,7 +52,7 @@
       "nsis": {
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "languages": ["Korean", "English"],
+        "languages": ["English", "Korean"],
         "displayLanguageSelector": true
       }
     },

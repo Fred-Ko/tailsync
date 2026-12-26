@@ -27,8 +27,11 @@ after(async () => {
   await server?.close()
 })
 
-async function desktop(t, { offline = false, storageBlocked = false, empty = false } = {}) {
-  const page = await browser.newPage({ viewport: { width: 752, height: 498 } })
+async function desktop(
+  t,
+  { offline = false, storageBlocked = false, empty = false, locale = 'ko-KR' } = {},
+) {
+  const page = await browser.newPage({ viewport: { width: 752, height: 498 }, locale })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   t.after(async () => {
@@ -168,7 +171,7 @@ async function desktop(t, { offline = false, storageBlocked = false, empty = fal
             )
           }
           if (name === 'pair' && window.testApp.pairError) throw new Error(window.testApp.pairError)
-          if (name === 'probe') return 'a'.repeat(64)
+          if (name === 'probe') return window.testApp.fingerprint ?? 'a'.repeat(64)
           if (name === 'tree') return { children: ['[보존]*'], files: 0 }
           if (name === 'autostart' || name === 'channel') return false
           return null

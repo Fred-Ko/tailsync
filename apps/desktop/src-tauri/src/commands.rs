@@ -1,20 +1,15 @@
 //! 화면과 트레이가 사용하는 데스크톱 명령의 공통 진입점.
-use super::platform::{open, start, tree};
+use super::{
+    language::Language,
+    platform::{open, start, tree},
+};
 use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{
-    path::PathBuf,
-    sync::atomic::{AtomicBool, Ordering},
-};
-use tailsync::{Action, Home, Policy};
+use std::path::PathBuf;
+use tailsync::{Action, FolderError, Home, Policy};
+use tauri::Manager;
 use tauri_plugin_autostart::ManagerExt;
-
-static KOREAN: AtomicBool = AtomicBool::new(true);
-
-pub(super) fn korean() -> bool {
-    KOREAN.load(Ordering::Relaxed)
-}
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(serde::Serialize))]
@@ -111,7 +106,7 @@ pub(super) fn execute(app: tauri::AppHandle, request: Request) -> Result<Value> 
     let home = Home::open(None)?;
     match request {
         Request::Locale { ko } => {
-            KOREAN.store(ko, Ordering::Relaxed);
+            app.state::<Language>().set(ko);
             return Ok(Value::Null);
         }
         Request::Channel => {
@@ -154,10 +149,7 @@ pub(super) fn execute(app: tauri::AppHandle, request: Request) -> Result<Value> 
             enabled,
         } => home.update(|s| {
             let folder = s.folder_mut(&name)?;
-            anyhow::ensure!(
-                folder.anchor == anchor,
-                "폴더 등록 정보가 변경되었습니다. 다시 확인하세요."
-            );
+            anyhow::ensure!(folder.anchor == anchor, FolderError::RegistrationChanged);
             folder.policy.review_deletions = enabled;
             Ok(())
         })?,
@@ -196,7 +188,7 @@ pub(super) fn execute(app: tauri::AppHandle, request: Request) -> Result<Value> 
                 .folders
                 .iter()
                 .find(|folder| folder.root == root)
-                .ok_or_else(|| anyhow::anyhow!("등록한 공유 폴더만 탐색할 수 있습니다"))?;
+                .ok_or(FolderError::NotRegistered)?;
             let directory = home.folder_location(&folder.name, &under)?;
             return tree(directory);
         }
@@ -221,10 +213,12 @@ pub(super) fn execute(app: tauri::AppHandle, request: Request) -> Result<Value> 
 
 #[tauri::command]
 pub(super) async fn call(app: tauri::AppHandle, request: Request) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || execute(app, request))
+    let language = app.state::<Language>();
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || execute(handle, request))
         .await
         .map_err(|e| e.to_string())?
-        .map_err(|e| format!("{e:#}"))
+        .map_err(|e| language.error(&e))
 }
 
 #[cfg(test)]

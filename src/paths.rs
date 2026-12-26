@@ -77,7 +77,7 @@ pub(crate) struct CheckedReader<'a, R>(pub R, pub Option<&'a AtomicBool>);
 impl<R: Read> Read for CheckedReader<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.1.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
-            return Err(io::Error::other("파일 처리가 중지됐습니다"));
+            return Err(io::Error::other("File processing was interrupted"));
         }
         self.0.read(buf)
     }

@@ -20,7 +20,7 @@ export function Sharing({
   const { route, data, status, t, refresh, go, back } = useDesktop()
   const options = sortedDevices(data).filter((d) => !item.peers.some((peer) => peer.id === d.ID))
   const initial = route.device ?? options[0]?.ID ?? ''
-  const target = usePairing(initial, route.port ?? remotePort(data, initial))
+  const target = usePairing(initial, route.port ?? remotePort(data, initial), t)
   const {
     id,
     port,

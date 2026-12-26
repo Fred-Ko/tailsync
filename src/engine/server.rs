@@ -67,7 +67,7 @@ impl Home {
         let ipc = wake.and_then(|()| {
             server
                 .join()
-                .map_err(|_| anyhow::anyhow!("IPC 처리 스레드가 비정상 종료됐습니다"))
+                .map_err(|_| anyhow::anyhow!("The IPC worker stopped unexpectedly"))
         });
         self.record("stopped", None, None, None);
         let cleanup = match std::fs::remove_file(endpoint) {

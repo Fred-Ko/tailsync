@@ -264,7 +264,7 @@ impl Node {
         drop(
             self.inbound
                 .lock()
-                .map_err(|_| anyhow::anyhow!("수신 작업이 비정상 종료됐습니다"))?,
+                .map_err(|_| anyhow::anyhow!("The receive worker stopped unexpectedly"))?,
         );
         Ok(())
     }

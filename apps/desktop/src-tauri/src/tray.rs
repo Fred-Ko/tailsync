@@ -2,11 +2,14 @@
 mod status;
 
 use self::status::{Meter, StatusText};
-use super::commands::{self, Request, execute};
+use super::{
+    commands::{Request, execute},
+    language::Language,
+};
 use anyhow::{Context, Result};
 use std::{
     collections::HashSet,
-    sync::mpsc::{SyncSender, sync_channel},
+    sync::mpsc::{Receiver, SyncSender, sync_channel},
     time::{Duration, Instant},
 };
 use tailsync::{Action, Home};
@@ -60,7 +63,7 @@ fn start_worker(app: tauri::AppHandle) -> Result<SyncSender<TrayJob>> {
                     TrayJob::Quit => {
                         if let Err(e) = Home::open(None).and_then(|home| home.command(Action::Stop))
                         {
-                            eprintln!("엔진 종료 요청 실패: {e:#}");
+                            eprintln!("Could not stop the sync engine: {e:#}");
                         }
                         app.exit(0);
                         break;
@@ -72,6 +75,8 @@ fn start_worker(app: tauri::AppHandle) -> Result<SyncSender<TrayJob>> {
 }
 
 pub(super) fn install(app: &mut tauri::App) -> Result<()> {
+    let (language, changes) = Language::new();
+    app.manage(language);
     let tx = start_worker(app.handle().clone())?;
     let handle = app.handle().clone();
     app.notification().on_action(move |a| {
@@ -136,7 +141,7 @@ pub(super) fn install(app: &mut tauri::App) -> Result<()> {
     std::thread::Builder::new()
         .name("tray-status".into())
         .spawn(move || {
-            if let Err(e) = observe_tray(handle, menu) {
+            if let Err(e) = observe_tray(handle, menu, changes) {
                 eprintln!("tray status: {e:#}");
             }
         })?;
@@ -153,7 +158,7 @@ fn notify_requests(app: &tauri::AppHandle, count: usize, ko: bool) {
     } else {
         (
             "TailSync · Folder request",
-            format!("Open TailSync to review {count} pending folder request(s)."),
+            format!("Open TailSync to review pending folder requests ({count})."),
         )
     };
     if let Err(e) = app
@@ -235,14 +240,22 @@ impl Rows {
     }
 }
 
-fn observe_tray(app: tauri::AppHandle, menu: Menu<tauri::Wry>) -> Result<()> {
+fn observe_tray(
+    app: tauri::AppHandle,
+    menu: Menu<tauri::Wry>,
+    changes: Receiver<()>,
+) -> Result<()> {
+    const POLL_INTERVAL: Duration = Duration::from_secs(3);
     let home = Home::open(None)?;
     let tray = app.tray_by_id("sync").context("tray unavailable")?;
     let mut meter = Meter::default();
     let mut seen = HashSet::new();
     let mut rows: Option<Rows> = None;
+    let language = app.state::<Language>();
+    // 첫 알림은 웹뷰의 언어 설정을 기다리되 웹뷰 시작 실패 시에도 메뉴는 표시한다.
+    let _ = changes.recv_timeout(POLL_INTERVAL);
     loop {
-        let ko = commands::korean();
+        let ko = language.korean();
         let snapshot = home.snapshot().ok();
         // 엔진이 응답하지 않을 때도 이미 알린 요청을 기억한다.
         if let Some(data) = &snapshot {
@@ -277,6 +290,6 @@ fn observe_tray(app: tauri::AppHandle, menu: Menu<tauri::Wry>) -> Result<()> {
                 let _ = tray.set_tooltip(Some(tooltip));
             }
         }
-        std::thread::sleep(Duration::from_secs(3));
+        let _ = changes.recv_timeout(POLL_INTERVAL);
     }
 }

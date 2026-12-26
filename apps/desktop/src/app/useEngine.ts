@@ -108,7 +108,7 @@ export function useEngine(
             (stop) => stop(),
             () => undefined,
           )
-          .catch((error) => console.warn('트레이 이벤트 구독 해제 실패', error))
+          .catch((error) => console.warn('Could not remove the tray event listener', error))
     }
   }, [fail, navigate, refresh, ko])
   return { data, rates, refresh, scheduleRefresh, offline }

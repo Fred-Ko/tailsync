@@ -1,11 +1,11 @@
 //! 파일 탐색은 엔진의 쓰기 잠금을 점유하지 않는다. 등록된 루트만 읽고
 //! 결과는 디렉터리 우선, 이름 순으로 한 페이지씩 전달한다.
 use crate::{
-    Folder, Home, Mode,
+    Folder, FolderError, Home, Mode,
     index::{ignored, verify_anchor},
     paths::{PRIVATE, inspect, is_link, key, stamp, validate},
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use cap_std::{ambient_authority, fs::Dir};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -51,7 +51,7 @@ fn directory(folder: &Folder, under: &str) -> Result<Dir> {
     validate(under)?;
     ensure!(
         inspect(&dir, under)?.is_some_and(|m| m.is_dir()),
-        "하위 폴더를 찾을 수 없습니다"
+        FolderError::MissingDirectory
     );
     Ok(dir.open_dir(under)?)
 }
@@ -139,10 +139,7 @@ impl Home {
         let folder = settings.folder(name)?;
         directory(folder, under)?;
         let path = folder.root.join(under).canonicalize()?;
-        ensure!(
-            path.starts_with(&folder.root),
-            "공유 범위를 벗어난 경로입니다"
-        );
+        ensure!(path.starts_with(&folder.root), FolderError::OutsideShare);
         Ok(path)
     }
 
@@ -160,9 +157,7 @@ impl Home {
     pub fn history_bytes(&self, name: &str) -> Result<u64> {
         let settings = self.settings()?;
         let folder = settings.folder(name)?;
-        let db = self
-            .read_index(folder)?
-            .context("인덱스를 준비하고 있습니다")?;
+        let db = self.read_index(folder)?.ok_or(FolderError::IndexPending)?;
         Ok(
             db.query_row("SELECT coalesce(sum(size), 0) FROM history", [], |row| {
                 row.get(0)
@@ -180,7 +175,7 @@ impl Home {
     ) -> Result<DirectoryPage> {
         ensure!(
             query.len() <= 1024 && after.as_ref().is_none_or(|a| a.name.len() <= 255),
-            "잘못된 검색 조건입니다"
+            FolderError::InvalidQuery
         );
         let settings = self.settings()?;
         let folder = settings.folder(name)?;

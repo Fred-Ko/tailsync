@@ -117,7 +117,7 @@ pub(super) fn serve(
                     Ok(()) => continue,
                     Err(e) => {
                         (_, stream) = e.into_inner();
-                        "처리 대기 중인 요청이 많습니다. 잠시 후 다시 시도하세요.".to_owned()
+                        "Too many pending requests. Try again in a moment.".to_owned()
                     }
                 },
                 Err(e) => format!("{e:#}"),

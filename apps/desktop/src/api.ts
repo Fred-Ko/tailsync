@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { uiText } from './language'
 import type { Comparison, Data, Policy, ShareRequest, Version } from './contracts'
 
 export type Pairing = { id: string; port: number; fingerprint: string }
@@ -77,7 +78,10 @@ export type EngineCommands = {
 type Args<T> = [T] extends [undefined] ? [] : undefined extends T ? [params?: T] : [params: T]
 
 async function request<Result>(payload: object) {
-  if (!isTauri()) throw new Error('TailSync 데스크톱 앱에서 실행하세요.')
+  if (!isTauri())
+    throw new Error(
+      uiText('TailSync 데스크톱 앱에서 실행하세요.', 'Open the TailSync desktop app to continue.'),
+    )
   return invoke<Result>('call', { request: payload })
 }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { focusNext, desktop, fixture, button, folder, waitForPending } from './fixture.mjs'
 import './flows.mjs'
+import './language.mjs'
 
 test('시작 화면과 정보 화면은 번들에 포함된 앱 아이콘을 표시한다', async (t) => {
   const page = await desktop(t, { offline: true })

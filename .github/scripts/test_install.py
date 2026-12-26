@@ -92,7 +92,17 @@ class CurlInstall(unittest.TestCase):
         encoded = tag.replace("+", "%2B")
         self.latest.write_text(f"https://github.com/Fred-Ko/tailsync/releases/tag/{encoded}")
 
-    def install(self, *args, success=True, system="Linux", cpu="x86_64", token=""):
+    def install(
+        self,
+        *args,
+        success=True,
+        system="Linux",
+        cpu="x86_64",
+        token="",
+        locale="C",
+        messages="",
+        all_locale="",
+    ):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", *args],
             check=False,
@@ -107,6 +117,9 @@ class CurlInstall(unittest.TestCase):
                 "GH_TOKEN": token,
                 "SYSTEM": system,
                 "CPU": cpu,
+                "LANG": locale,
+                "LC_MESSAGES": messages,
+                "LC_ALL": all_locale,
             },
             timeout=40,
         )
@@ -117,7 +130,10 @@ class CurlInstall(unittest.TestCase):
         return result
 
     def test_default_installs_app_and_cli_from_one_public_release(self):
-        self.assertIn(TAG, self.install().stdout)
+        output = self.install().stdout
+        self.assertIn(TAG, output)
+        self.assertIn("Installed TailSync", output)
+        self.assertNotRegex(output, "[가-힣]")
         self.assertEqual(self.target.read_text(), "linux-x64")
         self.assertEqual(self.app.read_bytes(), b"portable app")
         self.assertTrue(self.target.stat().st_mode & 0o111)
@@ -127,6 +143,19 @@ class CurlInstall(unittest.TestCase):
         self.assertEqual(len(urls), 4)
         self.assertTrue(all(f"/download/{TAG}/" in url for url in urls[1:]))
         self.install(token="test_token")
+
+    def test_help_and_errors_follow_the_terminal_language(self):
+        for locale in ("C", "en_US.UTF-8", "fr_FR.UTF-8", ""):
+            with self.subTest(locale=locale):
+                self.assertIn("Usage:", self.install("--help", locale=locale).stdout)
+                self.assertIn(
+                    "Unknown option", self.install("--invalid", locale=locale, success=False).stderr
+                )
+        self.assertIn("사용법", self.install("--help", locale="ko_KR.UTF-8").stdout)
+        self.assertIn("설치 실패", self.install("--invalid", messages="ko", success=False).stderr)
+        self.assertIn("Usage:", self.install("--help", messages="ko", all_locale="C").stdout)
+        self.assertFalse(self.requests.exists())
+        self.assertIn("설치 완료", self.install("--cli", locale="ko_KR.UTF-8").stdout)
 
     def test_mac_cli_only_uses_pinned_tag_and_correct_architecture(self):
         self.latest.unlink()
@@ -161,7 +190,8 @@ class CurlInstall(unittest.TestCase):
         self.assertEqual(self.app.read_bytes(), b"previous version")
 
     def test_stable_rejects_rc_even_if_github_marks_it_latest(self):
-        self.assertIn("정식 릴리스", self.install("--stable", success=False).stderr)
+        self.assertIn("stable release", self.install("--stable", success=False).stderr)
+        self.assertIn("정식 릴리스", self.install("--stable", locale="ko", success=False).stderr)
         self.assertFalse(self.target.exists())
         self.assertNotIn("SHA256SUMS", self.requests.read_text())
         tag = "v1.2.3+build.16"
@@ -284,9 +314,9 @@ class CurlInstall(unittest.TestCase):
         self.stub("ditto", "exit 1")
         binary = self.root / "Applications/TailSync.app/Contents/MacOS/tailsync-desktop"
         binary.mkdir(parents=True)
-        self.assertIn("Mac 앱 실행 파일", self.install(system="Darwin", success=False).stderr)
+        self.assertIn("Mac app executable", self.install(system="Darwin", success=False).stderr)
         binary.rmdir()
         binary.symlink_to(self.bin / "ditto")
-        self.assertIn("Mac 앱 실행 파일", self.install(system="Darwin", success=False).stderr)
+        self.assertIn("Mac app executable", self.install(system="Darwin", success=False).stderr)
         self.assertTrue(binary.is_symlink())
         self.assertFalse(self.requests.exists())

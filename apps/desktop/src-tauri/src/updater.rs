@@ -41,7 +41,7 @@ fn install_or_restart(
     if let Err(error) = install() {
         if let Err(recovery) = restart() {
             return Err(error.context(format!(
-                "기존 엔진도 다시 시작하지 못했습니다 ({recovery:#})"
+                "Could not restart the previous engine ({recovery:#})"
             )));
         }
         return Err(error);

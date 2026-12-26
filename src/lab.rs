@@ -95,7 +95,7 @@ impl Machine {
             }
             let received = worker
                 .join()
-                .map_err(|_| anyhow::anyhow!("시험 수신 작업이 비정상 종료됐습니다"))?;
+                .map_err(|_| anyhow::anyhow!("The benchmark receiver stopped unexpectedly"))?;
             let mut stats = match (sent, received) {
                 (Ok(s), Ok(r)) => {
                     let mut s = s;

@@ -80,7 +80,9 @@ Install TailSync and sign in to Tailscale on both devices.
 
 Check that both devices can reach each other on your tailnet using TailSync's default TCP port `7445`.
 
-If the app opens in Korean, press `⌘,` on macOS or `Ctrl+,` on Windows and Linux, then select **English** in the first dropdown.
+TailSync follows the system language by default, using Korean on Korean systems and English everywhere else.
+
+Press `⌘,` on macOS or `Ctrl+,` on Windows and Linux to choose **English**, **한국어**, or **System language** in the first dropdown.
 
 1. **On the first device**, choose **Add folder**, select an empty test folder, and give it a name.
 2. Open **Share folder**, pick the other device, and choose **Read remote fingerprint**.

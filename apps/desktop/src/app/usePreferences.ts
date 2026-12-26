@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, update } from '../api'
+import { browserLanguage, languagePreference } from '../language'
 import { type T } from '../model'
 
 type Preference = 'theme' | 'lang' | 'checkUpdates'
@@ -20,7 +21,9 @@ function initialTheme() {
 }
 
 export function usePreferences(fail: (s: string) => void) {
-  const [ko, setKorean] = useState(() => readPreference('lang') !== 'en')
+  const [language, setLanguage] = useState(() => languagePreference(readPreference('lang')))
+  const [system, setSystem] = useState(browserLanguage)
+  const ko = (language === 'system' ? system : language) === 'ko'
   const [theme, setTheme] = useState(initialTheme)
   const [preview, previewTheme] = useState<string>()
   const t: T = (k, e) => (ko ? k : e)
@@ -40,9 +43,10 @@ export function usePreferences(fail: (s: string) => void) {
       )
     }
   }
-  const lang = (korean: boolean) => {
-    setKorean(korean)
-    persist('lang', korean ? 'ko' : 'en', korean)
+  const lang = (value: string) => {
+    const next = languagePreference(value)
+    setLanguage(next)
+    persist('lang', next, (next === 'system' ? system : next) === 'ko')
   }
   const appearance = (value: string) => {
     if (value !== 'system' && value !== 'light' && value !== 'dark' && value !== 'slate') return
@@ -96,11 +100,16 @@ export function usePreferences(fail: (s: string) => void) {
     }
   }, [channel, autoUpdate, fail])
   useEffect(() => {
+    const change = () => setSystem(browserLanguage())
+    window.addEventListener('languagechange', change)
+    return () => window.removeEventListener('languagechange', change)
+  }, [])
+  useEffect(() => {
     let active = true
+    document.documentElement.lang = ko ? 'ko' : 'en'
     void call('locale', { ko }).catch((e) => {
       if (active) fail(String(e))
     })
-    document.documentElement.lang = ko ? 'ko' : 'en'
     return () => {
       active = false
     }
@@ -120,6 +129,7 @@ export function usePreferences(fail: (s: string) => void) {
   const setAutostart = async (enable: boolean) => auto(await call('autostart', { enable }))
   return {
     ko,
+    language,
     lang,
     theme,
     appearance,

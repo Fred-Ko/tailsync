@@ -118,7 +118,7 @@ impl Home {
             if let Some(expected) = anchor {
                 ensure!(
                     s.folders[i].anchor == expected,
-                    "폴더 등록 정보가 변경되었습니다. 다시 확인하세요."
+                    crate::FolderError::RegistrationChanged
                 );
             }
             let mut folder = s.folders.remove(i);
