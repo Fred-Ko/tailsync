@@ -95,6 +95,16 @@ export function engine<K extends keyof EngineCommands>(op: K, ...args: Args<Engi
   return request<EngineCommands[K][1]>({ type: 'engine', action: { ...args[0], op } })
 }
 export type UpdateProgress = { stage: 'downloading'; percent?: number } | { stage: 'installing' }
+export type UpdateMode = 'off' | 'check' | 'install'
+export type UpdateEvent =
+  | { stage: 'checking' | 'current' }
+  | { stage: 'available'; version: string }
+  | { stage: 'failed'; reason: unknown }
+  | UpdateProgress
+
+export function configureUpdates(mode: UpdateMode, onEvent: (event: UpdateEvent) => void) {
+  return invoke<void>('configure_updates', { mode, progress: new Channel(onEvent) })
+}
 
 export async function checkUpdate() {
   const version = await invoke<unknown>('check_update')

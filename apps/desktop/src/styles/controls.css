@@ -136,10 +136,40 @@ select {
   display: block;
   line-height: var(--spacing-ts-size-control);
 }
+.themeField select {
+  padding-inline-start: 34px;
+}
+.themeSample {
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ts-text) 35%, transparent);
+  background: linear-gradient(135deg, var(--color-ts-accent) 50%, var(--color-ts-surface) 50%);
+  pointer-events: none;
+}
+.themeSample[data-system='true'] {
+  background: linear-gradient(
+    90deg,
+    var(--color-ts-light-canvas) 50%,
+    var(--color-ts-slate-canvas) 50%
+  );
+}
 .themeField .themeActions {
   margin-top: var(--spacing-ts-space-sm);
   min-height: var(--spacing-ts-size-control);
   gap: var(--spacing-ts-space-sm);
+}
+.updateOptions {
+  display: grid;
+  gap: var(--spacing-ts-space-sm);
+  max-width: 64ch;
+}
+.updateOptions small {
+  padding-inline-start: var(--spacing-ts-space-xl);
 }
 .keyline {
   min-height: 25px;

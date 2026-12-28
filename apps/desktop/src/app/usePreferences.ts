@@ -1,10 +1,25 @@
 import { useEffect, useState } from 'react'
-import { call } from '../api'
+import { call, type UpdateMode } from '../api'
 import { browserLanguage, languagePreference } from '../language'
 import { type T } from '../model'
 import { useUpdates } from './useUpdates'
+import type { View } from './useNavigation'
 
 type Preference = 'theme' | 'lang' | 'checkUpdates'
+
+// 값이 저장되기 전인 편집 화면에서는 창을 닫아도 자동 재시작을 허용하지 않는다.
+const restartableViews = new Set<View>([
+  'home',
+  'settings',
+  'alerts',
+  'about',
+  'traffic',
+  'devices',
+  'identity',
+  'details',
+  'files',
+  'queue',
+])
 
 function readPreference(key: Preference) {
   try {
@@ -19,7 +34,14 @@ function parseTheme(value: string | null | undefined) {
   return undefined
 }
 
-export function usePreferences(fail: (s: string) => void) {
+function readUpdateMode(): UpdateMode {
+  // 기존의 자동 확인 동의를 무인 설치 동의로 확장하지 않는다.
+  const stored = readPreference('checkUpdates')
+  if (stored === 'install') return 'install'
+  return stored === 'yes' ? 'check' : 'off'
+}
+
+export function usePreferences(fail: (s: string) => void, view: View) {
   const [language, setLanguage] = useState(() => languagePreference(readPreference('lang')))
   const [system, setSystem] = useState(browserLanguage)
   const ko = (language === 'system' ? system : language) === 'ko'
@@ -29,8 +51,9 @@ export function usePreferences(fail: (s: string) => void) {
   const themeChanged = theme !== savedTheme
   const t: T = (k, e) => (ko ? k : e)
   const [autostart, auto] = useState<boolean>()
-  const [autoUpdate, setUpdates] = useState(() => readPreference('checkUpdates') === 'yes')
-  const updates = useUpdates(autoUpdate)
+  const [updateMode, setUpdates] = useState(readUpdateMode)
+  const canRestart = !themeChanged && restartableViews.has(view)
+  const updates = useUpdates(updateMode === 'install' && !canRestart ? 'check' : updateMode)
 
   const persist = (key: Preference, value: string, korean = ko) => {
     try {
@@ -54,9 +77,9 @@ export function usePreferences(fail: (s: string) => void) {
     previewTheme(undefined)
     persist('theme', theme)
   }
-  const setAutoUpdate = (enabled: boolean) => {
-    setUpdates(enabled)
-    persist('checkUpdates', enabled ? 'yes' : 'no')
+  const setUpdateMode = (mode: UpdateMode) => {
+    setUpdates(mode)
+    persist('checkUpdates', { off: 'no', check: 'yes', install: 'install' }[mode])
   }
 
   useEffect(() => {
@@ -115,8 +138,8 @@ export function usePreferences(fail: (s: string) => void) {
     autostart,
     setAutostart,
     updates,
-    autoUpdate,
-    setAutoUpdate,
+    updateMode,
+    setUpdateMode,
   }
 }
 export type Preferences = ReturnType<typeof usePreferences>

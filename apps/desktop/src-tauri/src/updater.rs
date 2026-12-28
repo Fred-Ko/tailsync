@@ -1,7 +1,9 @@
-//! 업데이트를 확인할 때는 엔진을 건드리지 않는다. 사용자가 확인한 패키지만 설치한다.
+//! 수동 설치와 자동 설치 모두 확인한 버전을 서명 검증한 뒤에만 엔진을 중지한다.
+mod automatic;
 #[cfg(target_os = "linux")]
 mod linux;
 mod release;
+mod schedule;
 
 use self::release::Target;
 use super::platform::start;
@@ -15,7 +17,7 @@ use std::{
     time::Duration,
 };
 use tailsync::{Action, Home};
-use tauri::{State, ipc::Channel};
+use tauri::{Manager, State, ipc::Channel};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 pub(super) fn release_build() -> Option<u64> {
@@ -25,7 +27,7 @@ pub(super) fn release_build() -> Option<u64> {
         .filter(|n| *n > 0)
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Failure {
     Disabled,
@@ -42,6 +44,10 @@ pub(super) enum Failure {
 #[derive(Clone, Serialize)]
 #[serde(tag = "stage", rename_all = "snake_case")]
 pub(super) enum Progress {
+    Checking,
+    Current,
+    Available { version: String },
+    Failed { reason: Failure },
     Downloading { percent: u8 },
     Installing,
 }
@@ -50,6 +56,7 @@ pub(super) enum Progress {
 pub(super) struct Updates {
     busy: AtomicBool,
     offered: Mutex<Option<Update>>,
+    automatic: Mutex<automatic::Automatic>,
     installing: AtomicBool,
 }
 
@@ -76,10 +83,26 @@ impl Updates {
         self.offered
             .lock()
             .map_err(|_| Failure::Check)?
-            .take()
-            .filter(|offer| offer.version == version)
+            .take_if(|offer| offer.version == version)
             .ok_or(Failure::Stale)
     }
+}
+
+#[tauri::command]
+pub(super) fn configure_updates(
+    app: tauri::AppHandle,
+    state: State<'_, Updates>,
+    mode: schedule::Mode,
+    progress: Channel<Progress>,
+) -> Result<(), Failure> {
+    release_build().ok_or(Failure::Disabled)?;
+    state
+        .automatic
+        .lock()
+        .map_err(|_| Failure::Check)?
+        .configure(mode, progress);
+    state.observe(&app, None);
+    Ok(())
 }
 
 #[tauri::command]
@@ -88,6 +111,10 @@ pub(super) async fn check_update(
     state: State<'_, Updates>,
 ) -> Result<Option<String>, Failure> {
     let _operation = state.begin()?;
+    check(&app, &state).await
+}
+
+async fn check(app: &tauri::AppHandle, state: &Updates) -> Result<Option<String>, Failure> {
     *state.offered.lock().map_err(|_| Failure::Check)? = None;
     let build = release_build().ok_or(Failure::Disabled)?;
     let target = Target::resolve(OS, ARCH, tauri::utils::platform::bundle_type())
@@ -136,6 +163,16 @@ pub(super) async fn install_update(
 ) -> Result<(), Failure> {
     let _operation = state.begin()?;
     let update = state.selected(&version)?;
+    install(app, update, progress, None).await
+}
+
+async fn install(
+    app: tauri::AppHandle,
+    update: Update,
+    progress: Channel<Progress>,
+    automatic: Option<u64>,
+) -> Result<(), Failure> {
+    let _ = progress.send(Progress::Downloading { percent: 0 });
     let mut received = 0_u64;
     let mut last = 0;
     let bytes = update
@@ -156,13 +193,25 @@ pub(super) async fn install_update(
         .map_err(download_failure)?;
 
     // download()은 서명과 서명에 포함된 버전까지 검증한 뒤에만 바이트를 돌려준다.
-    state.installing.store(true, Ordering::Release);
-    let _installing = Guard(&state.installing);
-    let _ = progress.send(Progress::Installing);
-    tauri::async_runtime::spawn_blocking(move || {
+    let handle = app.clone();
+    let installed = tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "linux")]
         let local = linux::prepare(&bytes).map_err(|_| Failure::Install)?;
         let home = Home::open(None).map_err(|_| Failure::Stop)?;
+        let state = handle.state::<Updates>();
+        if let Some(revision) = automatic
+            && !state.can_commit(&handle, &home, revision)
+        {
+            // 다운로드 중 창을 다시 열거나 전송이 시작되면 기존 엔진을 그대로 둔다.
+            let version = update.version.clone();
+            *state.offered.lock().map_err(|_| Failure::Check)? = Some(update);
+            state.interrupt_idle();
+            state.publish(Progress::Available { version });
+            return Ok(false);
+        }
+        state.installing.store(true, Ordering::Release);
+        let _installing = Guard(&state.installing);
+        let _ = progress.send(Progress::Installing);
         home.command(Action::Stop).map_err(|_| Failure::Stop)?;
         install_or_restart(
             || {
@@ -173,11 +222,23 @@ pub(super) async fn install_update(
                 Ok(update.install(bytes)?)
             },
             || start(&home),
-        )
+        )?;
+        Ok::<_, Failure>(true)
     })
     .await
     .map_err(|_| Failure::Install)??;
-    drop(_installing);
+    if !installed {
+        return Ok(());
+    }
+    if automatic.is_some() {
+        // 자동 설치 전처럼 트레이에 머물고, 로그인 시 실행 설정은 변경하지 않는다.
+        let mut env = app.env();
+        if !env.args_os.iter().any(|arg| arg == "--tray") {
+            env.args_os.push("--tray".into());
+        }
+        app.cleanup_before_exit();
+        tauri::process::restart(&env);
+    }
     app.restart()
 }
 

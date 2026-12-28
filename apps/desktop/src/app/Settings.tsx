@@ -104,6 +104,7 @@ function ThemeField() {
       </span>
       <div>
         <Select>
+          <span className="themeSample" data-system={theme === 'system'} aria-hidden="true" />
           <select
             id="theme"
             ref={picker}

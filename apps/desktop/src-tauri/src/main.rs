@@ -29,6 +29,7 @@ fn main() -> Result<()> {
         .manage(updater::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::call,
+            updater::configure_updates,
             updater::check_update,
             updater::install_update
         ])
@@ -42,6 +43,9 @@ fn main() -> Result<()> {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                window.state::<updater::Updates>().interrupt_idle();
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

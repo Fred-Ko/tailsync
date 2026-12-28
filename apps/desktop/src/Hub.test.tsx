@@ -78,7 +78,7 @@ const makeState = (): TestData => ({
 const noop = () => {}
 function Scenario({ data, view, copied }: { data: Data; view: View; copied: boolean }) {
   const actions = useActions()
-  const prefs = usePreferences(actions.fail)
+  const prefs = usePreferences(actions.fail, view)
   const navigation = useNavigation(actions.fail, { view })
   return (
     <Desktop

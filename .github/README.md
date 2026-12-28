@@ -81,12 +81,21 @@ Replace the final `sh` in the command above to choose what to install.
 TailSync verifies the downloaded app and its build number before stopping the sync engine.
 It restarts after installation. A system-wide Linux installation may require administrator approval.
 
-Enable **Check for updates at startup and daily** to check GitHub automatically. This is optional.
-Each installation still requires your approval.
+For automatic updates, open **Settings → About** on each device.
+
+- **Check for updates at startup and daily** shows a new build when one is available. You decide when to install it.
+- **Install updates automatically** also enables these checks. Close the window and leave TailSync running in the menu bar or system tray. After 30 seconds without scans or transfers, TailSync downloads the update, verifies its signature, installs it, and restarts. Opening the window or resuming a transfer during the download postpones installation.
+
+Both options are off on a fresh install. If you previously enabled automatic checks, TailSync keeps asking before it installs an update. Finish any edits or theme preview before closing the window.
 
 **Missing the update button?** In-app updates start with build 19.
 If you use build 18 or earlier, install the [latest release](https://github.com/Fred-Ko/tailsync/releases/latest) once using the instructions above.
 In-app updates cover the desktop app. Use the installer or the CLI ZIP for the command-line tools.
+
+## Change the theme
+
+Open **Settings → General → Appearance** and choose **Amber dark**, **Slate dark**, **Light**, or **System**.
+Preview the change in place, then choose **Apply** to save it on this device or **Cancel** to keep the previous theme.
 
 ---
 

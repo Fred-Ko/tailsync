@@ -12,8 +12,8 @@ import { Content } from './Content'
 
 export function App() {
   const actions = useActions()
-  const prefs = usePreferences(actions.fail)
   const navigation = useNavigation(actions.fail)
+  const prefs = usePreferences(actions.fail, navigation.route.view)
   const { data, offline, rates, refresh, scheduleRefresh } = useEngine(
     actions.fail,
     navigation.go,

@@ -13,6 +13,11 @@ function failure(t: T, reason: unknown) {
   switch (reason) {
     case 'busy':
       return t('업데이트 작업이 이미 진행 중입니다.', 'An update is already in progress.')
+    case 'configure':
+      return t(
+        '자동 업데이트 설정을 적용할 수 없습니다. 앱을 다시 시작하세요.',
+        'Could not apply update settings. Restart TailSync to try again.',
+      )
     case 'disabled':
       return t(
         '이 설치 형식은 앱에서 업데이트할 수 없습니다.',
@@ -55,7 +60,7 @@ function failure(t: T, reason: unknown) {
 
 export function UpdatePanel() {
   const { prefs, t } = useDesktop()
-  const { updates, autoUpdate, setAutoUpdate } = prefs
+  const { updates, updateMode, setUpdateMode } = prefs
   const { build, state, install, check } = updates
   const installing = state.stage === 'downloading' || state.stage === 'installing'
   const checking = state.stage === 'checking'
@@ -100,7 +105,9 @@ export function UpdatePanel() {
             <div className="row">
               {state.stage === 'available' ? (
                 <button className="primary" onClick={() => void confirm()}>
-                  {t('업데이트 설치', 'Install update')}
+                  {updateMode === 'install'
+                    ? t('지금 설치', 'Install now')
+                    : t('업데이트 설치', 'Install update')}
                 </button>
               ) : (
                 <button disabled={checking} onClick={() => void check()}>
@@ -113,9 +120,31 @@ export function UpdatePanel() {
             </div>
           )}
           {state.stage === 'failed' && <Banner tone="bad">{failure(t, state.reason)}</Banner>}
-          <Check checked={autoUpdate} change={setAutoUpdate} disabled={checking || installing}>
-            {t('시작할 때와 하루에 한 번 업데이트 확인', 'Check for updates at startup and daily')}
-          </Check>
+          <div className="updateOptions">
+            <Check
+              checked={updateMode !== 'off'}
+              change={(enabled) => setUpdateMode(enabled ? 'check' : 'off')}
+              disabled={checking || installing}
+            >
+              {t(
+                '시작할 때와 하루에 한 번 업데이트 확인',
+                'Check for updates at startup and daily',
+              )}
+            </Check>
+            <Check
+              checked={updateMode === 'install'}
+              change={(enabled) => setUpdateMode(enabled ? 'install' : 'check')}
+              disabled={installing}
+            >
+              {t('업데이트 자동 설치', 'Install updates automatically')}
+            </Check>
+            <small>
+              {t(
+                '창이 닫힌 상태로 동기화 작업이 30초간 없으면 서명 확인 후 설치하고 다시 시작합니다.',
+                'TailSync verifies, installs, and restarts after 30 seconds with the window closed and sync idle.',
+              )}
+            </small>
+          </div>
         </>
       ) : (
         build === null && (

@@ -80,6 +80,7 @@ async function desktop(
         requests: [],
         pending: [],
         updates: [],
+        policies: [],
         emit: (event) => listeners.get(event)?.(),
       }
       if (storageBlocked) {
@@ -99,6 +100,11 @@ async function desktop(
           }
           if (cmd === 'plugin:event|unlisten') return
           if (cmd === 'plugin:dialog|open') return '/test/Projects'
+          if (cmd === 'configure_updates') {
+            window.testApp.policies.push(args.mode)
+            window.testApp.background = args.progress
+            return null
+          }
           if (cmd === 'check_update' || cmd === 'install_update') {
             window.testApp.updates.push({ cmd, version: args?.version })
             return window.testApp.updater?.(cmd, args) ?? null

@@ -326,6 +326,8 @@ jobs:
           Choose **Settings → About → Check for updates** in a build that supports signed updates.
           If the button is missing, install this build using the instructions above.
           The app checks the signature before it stops syncing, installs the update, and restarts.
+          To install future updates automatically, enable **Install updates automatically** in **Settings → About**.
+          Close the window and leave TailSync in the menu bar or system tray. Installation waits for 30 seconds of idle time.
           Use the installer above to update the CLI too.
 
           [First sync](https://github.com/Fred-Ko/tailsync#sync-your-first-folder) · [Source](https://github.com/Fred-Ko/tailsync/tree/__SHA__)

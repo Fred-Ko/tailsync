@@ -256,11 +256,13 @@ fn observe_tray(
     let mut seen = HashSet::new();
     let mut rows: Option<Rows> = None;
     let language = app.state::<Language>();
+    let updates = app.state::<super::updater::Updates>();
     // 첫 알림은 웹뷰의 언어 설정을 기다리되 웹뷰 시작 실패 시에도 메뉴는 표시한다.
     let _ = changes.recv_timeout(POLL_INTERVAL);
     loop {
         let ko = language.korean();
         let snapshot = home.snapshot().ok();
+        updates.observe(&app, snapshot.as_ref());
         // 엔진이 응답하지 않을 때도 이미 알린 요청을 기억한다.
         if let Some(data) = &snapshot {
             let incoming = &data.settings.inbox;
