@@ -30,26 +30,36 @@ pub(super) struct Schedule {
     revision: u64,
 }
 
-// 두 번의 상태 조회 사이에 완료된 짧은 전송도 유휴 시간을 다시 세야 한다.
-pub(super) type Sample = Vec<(i64, u64, u64, u64)>;
+#[derive(PartialEq)]
+pub(super) struct FolderActivity {
+    revision: i64,
+    pending: u64,
+    sent: u64,
+    received: u64,
+    reused: u64,
+}
+
+pub(super) type Sample = Vec<FolderActivity>;
 
 pub(super) fn idle_sample(snapshot: &Snapshot) -> Option<Sample> {
     snapshot
         .states
         .iter()
         .map(|folder| {
+            // pending은 연결이 끊긴 기기의 미수신 기록도 포함한다. 개수가 달라지면
+            // 대기를 다시 시작하고 실제 전송·스캔·전송 큐가 남아 있으면 설치하지 않는다.
             (!folder.scanning
                 && folder.active == 0
-                && folder.summary.pending == 0
                 && folder.transfers.is_empty()
                 && folder.current_transfers.is_empty()
                 && folder.queued.is_empty())
-            .then_some((
-                folder.summary.revision,
-                folder.sent,
-                folder.received,
-                folder.reused,
-            ))
+            .then_some(FolderActivity {
+                revision: folder.summary.revision,
+                pending: folder.summary.pending,
+                sent: folder.sent,
+                received: folder.received,
+                reused: folder.reused,
+            })
         })
         .collect()
 }
@@ -168,6 +178,29 @@ mod tests {
     }
 
     #[test]
+    fn an_offline_backlog_allows_updates_only_after_it_stabilizes() {
+        let mut snapshot = Snapshot::default();
+        let mut folder = Status::default();
+        folder.summary.pending = 2770;
+        folder.peers.insert("offline".into(), Default::default());
+        snapshot.states.push(folder);
+        let mut schedule = Schedule::default();
+        let start = Instant::now();
+        schedule.configure(Mode::Install, start);
+        assert_eq!(schedule.next(None, start).unwrap().1, Task::Check);
+        schedule.observe(idle_sample(&snapshot), start);
+        snapshot.states[0].summary.pending -= 1;
+        schedule.observe(idle_sample(&snapshot), start + QUIET);
+        assert!(schedule.next(Some("v2"), start + QUIET).is_none());
+        schedule.observe(idle_sample(&snapshot), start + QUIET * 2);
+        let (revision, task) = schedule.next(Some("v2"), start + QUIET * 2).unwrap();
+        assert_eq!(task, Task::Install("v2".into()));
+        snapshot.states[0].summary.pending -= 1;
+        schedule.observe(idle_sample(&snapshot), start + QUIET * 2);
+        assert!(!schedule.permits(revision));
+    }
+
+    #[test]
     fn every_folder_must_be_idle() {
         let mut snapshot = Snapshot::default();
         assert!(idle_sample(&snapshot).is_some());
@@ -178,9 +211,15 @@ mod tests {
         snapshot.states[0].scanning = true;
         assert!(idle_sample(&snapshot).is_none());
         snapshot.states[0].scanning = false;
-        snapshot.states[1].summary.pending = 1;
+        snapshot.states[1].queued.push(tailsync::ActiveFile {
+            peer: None,
+            path: "example.txt".into(),
+            send: true,
+            total: 120,
+            done: 0,
+        });
         assert!(idle_sample(&snapshot).is_none());
-        snapshot.states[1].summary.pending = 0;
+        snapshot.states[1].queued.clear();
         assert!(idle_sample(&snapshot).is_some());
     }
 }
