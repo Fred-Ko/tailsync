@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Set up your first shared folder
+    url: https://github.com/Fred-Ko/tailsync#sync-your-first-folder
+    about: Follow the two-device walkthrough before troubleshooting pairing.
+  - name: Safe reporting guidelines
+    url: https://github.com/Fred-Ko/tailsync/blob/main/.github/CONTRIBUTING.md#report-problems-safely
+    about: Check which information to remove before posting a report.

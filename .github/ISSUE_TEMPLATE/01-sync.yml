@@ -1,0 +1,55 @@
+name: Sync or recovery problem
+description: Report missing changes, conflicts, unexpected deletions, or a stalled transfer.
+title: "[Sync] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If files are at risk, pause sync and keep an independent copy before investigating.
+        Use sample files and call the devices A and B. Never post real paths, device IDs, addresses, fingerprints, or private files.
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices and versions
+      description: Include OS, CPU, TailSync release tag, and Tailscale version for each device.
+      placeholder: |
+        A — macOS, Apple Silicon, TailSync ..., Tailscale ...
+        B — Fedora, x86_64, TailSync ..., Tailscale ...
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Folder direction
+      options:
+        - Two-way
+        - Send only on A, receive only on B
+        - Send only on B, receive only on A
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened on each device?
+      description: Include the order of edits, pauses, reconnects, or restarts. Do not repeat a destructive action.
+      placeholder: |
+        1. A and B both have a copy of sample.txt.
+        2. B goes offline.
+        3. A renames the file.
+        4. B reconnects.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: Describe what each device shows, including any conflict or review prompt.
+    validations:
+      required: true
+  - type: textarea
+    id: workload
+    attributes:
+      label: Workload and connection
+      description: For a slow transfer, include approximate file count, sizes, whether content was duplicated, and direct or relayed connectivity if known.

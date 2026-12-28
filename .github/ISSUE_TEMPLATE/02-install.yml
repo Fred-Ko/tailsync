@@ -1,0 +1,52 @@
+name: Installation or update problem
+description: Get help with downloads, setup, upgrades, launch failures, or a missing CLI.
+title: "[Install] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [installation guide](https://github.com/Fred-Ko/tailsync#install) first.
+        Remove usernames, private paths, credentials, and device details from any output.
+  - type: input
+    id: system
+    attributes:
+      label: OS version and CPU
+      placeholder: "Example — Fedora 44, x86_64"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TailSync release
+      description: For updates, include the installed and available build numbers from Settings → About. Use “unknown” if you could not install.
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: Installation method
+      options:
+        - In-app update
+        - curl installer
+        - macOS DMG or app ZIP
+        - Windows installer
+        - Linux AppImage
+        - Linux RPM
+        - Linux DEB
+        - CLI ZIP
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and point of failure
+      description: Include the original install method, when the problem appeared (check, download, install, or restart), and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or warning
+      description: Paste only the relevant redacted message. Do not attach full logs.

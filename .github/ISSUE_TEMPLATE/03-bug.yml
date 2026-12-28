@@ -1,0 +1,52 @@
+name: App or CLI bug
+description: Report a problem with the interface, tray, keyboard controls, or a command.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the sync or installation form for those specific problems.
+        Remove personal data from screenshots and logs. Do not disclose security vulnerabilities publicly.
+  - type: input
+    id: environment
+    attributes:
+      label: TailSync release, OS version, and CPU
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Desktop interface
+        - Tray or menu bar
+        - CLI
+        - Notifications
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Use an empty test folder and fictional file names.
+      placeholder: |
+        1. Open ...
+        2. Select ...
+        3. Press ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual result
+      description: Include a redacted screenshot for visual bugs, if useful.
+    validations:
+      required: true

@@ -1,0 +1,728 @@
+.peerLine {
+  display: flex;
+  gap: var(--spacing-ts-space-md);
+  color: var(--color-ts-text);
+  background: none;
+  min-height: 22px;
+  font-size: 15px;
+  line-height: 22px;
+  padding: 0;
+  text-align: left;
+}
+.peerLine .lucide {
+  width: 21px;
+  height: 21px;
+}
+.peerLine:hover {
+  background: var(--color-ts-surface);
+}
+.nested {
+  padding-left: 24px;
+}
+summary {
+  cursor: pointer;
+  color: var(--color-ts-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+details[open] summary {
+  margin-bottom: 10px;
+}
+button[aria-expanded='true'] .lucide-chevron-right {
+  transform: rotate(90deg);
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-ts-space-md);
+  min-height: 100px;
+  flex: 1;
+  overflow: auto;
+}
+.compare section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-ts-radius-row);
+  background: var(--color-ts-sidebar);
+  overflow: auto;
+}
+.compare pre {
+  font: inherit;
+  white-space: pre-wrap;
+}
+.detail {
+  grid-area: page;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.detail > :not(.folderHead) {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.detail > .page {
+  padding: 20px 26px;
+  gap: 12px;
+}
+.folderHead {
+  flex: none;
+  padding: 20px 26px 0;
+  border-bottom: 1px solid var(--color-ts-line);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.folderTitle {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.folderTitle h1 {
+  font-size: 22px;
+  line-height: 31px;
+}
+.folderTitle small,
+.inspector small {
+  display: block;
+}
+.headProgress {
+  display: flex;
+  flex-direction: column;
+  width: 178px;
+  gap: 6px;
+  color: var(--color-ts-syncing);
+  font-size: 13px;
+}
+.detailTabs {
+  display: flex;
+  gap: 30px;
+  overflow: auto;
+}
+.detailTabs button {
+  padding: 0 0 13px;
+  min-height: 0;
+  background: none;
+  color: var(--color-ts-muted);
+  border-radius: 0;
+  font-weight: 500;
+  flex: none;
+  border-bottom: 2px solid transparent;
+}
+.detailTabs button[aria-current] {
+  color: var(--color-ts-accent);
+  border-color: var(--color-ts-accent);
+}
+.overview {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.overview > * {
+  flex: none;
+}
+.overview .keyline > span:first-child {
+  width: 158px;
+}
+.explorer {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  position: relative;
+}
+.catalog {
+  padding: 4px 18px 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.breadcrumbs,
+.crumbs,
+.pageCount,
+.fileGrid {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.breadcrumbs {
+  min-height: 54px;
+}
+.crumbs {
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.crumbs .row {
+  gap: 7px;
+  flex: none;
+}
+.crumbs .row:last-child button {
+  color: var(--color-ts-text);
+  font-weight: 600;
+}
+.crumbs .row .lucide {
+  width: 13px;
+  color: var(--color-ts-muted);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: var(--radius-ts-radius-control);
+  background: var(--color-ts-sidebar);
+  color: var(--color-ts-muted);
+  width: 164px;
+  flex: none;
+  height: 31px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.search:focus-within {
+  outline: 2px solid var(--color-ts-focus);
+  outline-offset: 2px;
+}
+.search svg {
+  width: 15px;
+  height: 15px;
+}
+.search input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+.search input {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  outline: none;
+  font: inherit;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.fileGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 79px 132px 110px 24px;
+  gap: var(--spacing-ts-space-md);
+  padding: 0 12px;
+}
+.headers {
+  min-height: 36px;
+  color: var(--color-ts-muted);
+  font-size: 13px;
+  border-block: 1px solid var(--color-ts-line);
+}
+.headers .link,
+.fileEntry .link {
+  justify-content: flex-start;
+  font-size: 13px;
+  gap: 6px;
+}
+.headers .link svg {
+  width: 12px;
+  height: 12px;
+}
+.rotated {
+  transform: rotate(180deg);
+}
+.fileEntry {
+  min-height: 45px;
+  border-radius: var(--radius-ts-radius-control);
+  margin-block: 1px;
+}
+.fileEntry.chosen {
+  background: var(--color-ts-selected);
+}
+.fileEntry:hover:not(.chosen) {
+  background: var(--color-ts-surface);
+}
+.fileEntry .fileName {
+  background: none;
+  justify-content: flex-start;
+  padding: 0;
+  gap: 10px;
+  font-weight: 400;
+}
+.fileName .lucide {
+  margin: 0 3px;
+  color: var(--color-ts-folder);
+}
+.fileEntry .fileState {
+  color: inherit;
+  font-weight: 600;
+}
+.fileEntry .fileState.ok {
+  color: var(--color-ts-success);
+}
+.fileEntry .fileState.bad {
+  color: var(--color-ts-danger);
+}
+.fileEntry .fileState.muted {
+  color: var(--color-ts-muted);
+}
+.fileEntry .fileState.warn,
+.fileEntry .fileState.progressColor {
+  color: var(--color-ts-syncing);
+}
+.fileEntry .fileState svg {
+  width: 15px;
+  height: 15px;
+}
+.pageCount {
+  min-height: 46px;
+  border-top: 1px solid var(--color-ts-line);
+}
+.inspector {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  gap: 17px;
+  background: var(--color-ts-surface);
+  width: 328px;
+  overflow: auto;
+}
+.inspector > * {
+  flex-shrink: 0;
+}
+.inspector .row > .lucide {
+  width: 18px;
+  height: 18px;
+}
+.inspector .row > .lucide-file-code {
+  width: 32px;
+  height: 32px;
+  color: var(--color-ts-folder);
+}
+.inspector h3 {
+  font-size: 18px;
+}
+.inspector .link {
+  justify-content: flex-start;
+  gap: var(--spacing-ts-space-md);
+  color: var(--color-ts-text);
+}
+.inspector button:not(.link) {
+  padding-inline: 10px;
+}
+.queueInfo {
+  background: var(--callout);
+  border-radius: var(--radius-ts-radius-row);
+  padding: 14px;
+  display: flex;
+  gap: 7px;
+  flex-direction: column;
+}
+@media (max-width: 1150px) {
+  .inspector {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    box-shadow: -10px 0 32px #0003;
+    max-width: 90%;
+  }
+  .fileGrid {
+    grid-template-columns: minmax(0, 1fr) 68px 98px 90px 20px;
+    gap: 7px;
+    padding: 0 6px;
+  }
+  .detailTabs {
+    gap: 20px;
+  }
+}
+@media (max-width: 920px) {
+  .folderHead {
+    padding: 13px 18px 0;
+    gap: var(--spacing-ts-space-md);
+  }
+  .folderTitle {
+    gap: 10px;
+  }
+  .folderTitle h1 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .folderTitle > svg {
+    width: 34px;
+  }
+  .headProgress {
+    width: 114px;
+  }
+  .overview {
+    padding: 16px 20px;
+    gap: 13px;
+  }
+  .overview .keyline > span:first-child {
+    width: 100px;
+  }
+  .catalog {
+    padding-inline: 12px;
+  }
+  .breadcrumbs {
+    min-height: 42px;
+  }
+  .fileEntry {
+    min-height: 34px;
+  }
+  .detailTabs {
+    gap: 16px;
+  }
+  .detailTabs button {
+    padding-bottom: 9px;
+    font-size: 13px;
+  }
+  .fileGrid small,
+  .fileEntry .link {
+    font-size: 12px;
+  }
+  .pageCount {
+    min-height: 35px;
+  }
+  .search {
+    width: 132px;
+  }
+}
+@media (max-width: 730px) {
+  .headProgress,
+  .fileEntry > small:nth-child(4),
+  .headers > span:nth-child(4) {
+    display: none;
+  }
+  .fileGrid {
+    grid-template-columns: minmax(0, 1fr) 60px 88px 20px;
+    gap: 4px;
+  }
+  .detailTabs {
+    gap: var(--spacing-ts-space-md);
+  }
+  .detailTabs button {
+    flex-shrink: 0;
+  }
+}
+
+.machineRow {
+  display: flex;
+  align-items: center;
+}
+@media (max-height: 560px) {
+  .overview {
+    padding: 12px 18px;
+    gap: 10px;
+  }
+  .overview .keyline {
+    min-height: 21px;
+  }
+  .overview > .row:first-child > svg {
+    height: 32px;
+  }
+  .overview > div:last-child {
+    margin-top: auto;
+  }
+}
+.machine .localCaption {
+  display: none;
+}
+@media (min-width: 1020px) {
+  .machine .localCaption {
+    display: block;
+  }
+  .machine .dot {
+    margin-left: auto;
+  }
+  .detailShell .folderHead {
+    padding-top: 21px;
+  }
+  .detailShell .folderTitle small {
+    line-height: 21px;
+  }
+  .inspector .queueInfo .row {
+    gap: 8px;
+  }
+  .inspector .queueInfo svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+@media (min-width: 1151px) {
+  .fileGrid {
+    grid-template-columns: minmax(0, 1fr) 79px 132px 120px 24px;
+  }
+  .inspector h3 {
+    line-height: 26px;
+  }
+  .inspector {
+    gap: 17px;
+  }
+  .inspector .row > div small {
+    margin-top: 3px;
+  }
+}
+.fileBlue {
+  color: var(--color-ts-folder);
+}
+.pageCount .link.bad {
+  color: var(--color-ts-danger);
+}
+
+@media (min-width: 1151px) {
+  .detailShell {
+    --side: 238px;
+  }
+}
+
+/* 폴더 상세 화면은 같은 창 안에 파일 목록과 정보 패널을 나란히 표시한다. */
+@media (min-width: 731px) and (max-width: 1019px) {
+  .detailShell {
+    --side: clamp(145px, 19.28vw, 196px);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .detailShell .sidebar {
+    padding: 6px 6px 2px;
+    gap: 2px;
+  }
+  .detailShell .navTitle {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .detailShell .navList {
+    gap: 3px;
+  }
+  .detailShell .navList .folderLink {
+    min-height: 35px;
+    padding: 0 7px;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .detailShell .folderLink > svg:first-child {
+    width: 20px;
+    height: 20px;
+  }
+  .detailShell .folderLink > .lucide {
+    width: 11px;
+    height: 11px;
+  }
+  .detailShell .navList .folderLink small,
+  .detailShell .machine .localCaption {
+    display: block;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .detailShell .machine {
+    min-height: 43px;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 14px;
+    padding-inline: 6px;
+  }
+  .detailShell .machine svg {
+    width: 12px;
+  }
+  .detailShell .statusBar {
+    font-size: 10px;
+    line-height: 14px;
+    padding-inline: 12px;
+  }
+  .detailShell .statusBar .link {
+    gap: 5px;
+  }
+  .folderHead {
+    padding: 9px 16px 0;
+    gap: 6px;
+    flex: none;
+  }
+  .folderTitle {
+    height: 37px;
+    gap: 10px;
+  }
+  .folderTitle > svg {
+    width: 31px;
+    height: 31px;
+  }
+  .folderTitle h1 {
+    font-size: 16px;
+    line-height: 21px;
+  }
+  .folderTitle small {
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .headProgress {
+    width: 108px;
+    font-size: 10px;
+    gap: 3px;
+  }
+  .detail progress {
+    height: 3px;
+  }
+  .detail button:not(.icon, .link, .fileName, .detailTabs button) {
+    min-height: 23px;
+    font-size: 11px;
+    line-height: 15px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .detail button .lucide {
+    width: 12px;
+    height: 12px;
+  }
+  .detailTabs {
+    gap: 19px;
+  }
+  .detailTabs button {
+    height: 23px;
+    font-size: 11px;
+    line-height: 15px;
+    padding-bottom: 6px;
+  }
+  .overview {
+    padding: 20px;
+    gap: 12px;
+  }
+  .overview .keyline {
+    min-height: 20px;
+  }
+  .overview .keyline > span:first-child {
+    width: 92px;
+  }
+  .overview .row > svg:first-child {
+    width: 28px;
+    height: 28px;
+  }
+  .overview h2 {
+    font-size: 13px;
+  }
+  .overview small {
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .overview .link {
+    font-size: 12px;
+  }
+  .catalog {
+    padding: 3px 11px 0;
+  }
+  .breadcrumbs {
+    min-height: 33px;
+  }
+  .breadcrumbs,
+  .crumbs,
+  .crumbs .row {
+    gap: 4px;
+  }
+  .breadcrumbs .icon {
+    width: 14px;
+  }
+  .crumbs svg {
+    width: 13px;
+    height: 13px;
+  }
+  .crumbs .link,
+  .search {
+    font-size: 10px;
+  }
+  .search {
+    width: 100px;
+    height: 19px;
+    border-radius: 4px;
+    padding: 0 6px;
+    gap: 4px;
+    line-height: 12px;
+  }
+  .search svg {
+    width: 9px;
+    height: 9px;
+  }
+  .detail > .page {
+    padding: 14px 20px;
+    gap: 9px;
+  }
+  .detail > .page .actions {
+    min-height: 26px;
+  }
+  .fileGrid {
+    grid-template-columns: minmax(0, 1fr) 48px 81px 73px 15px;
+    gap: 7px;
+    padding-inline: 7px;
+  }
+  .fileGrid,
+  .fileGrid small,
+  .fileGrid .fileName,
+  .fileGrid .link,
+  .pageCount small,
+  .pageCount .link {
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .headers {
+    min-height: 23px;
+  }
+  .fileEntry {
+    min-height: 27px;
+  }
+  .fileEntry .fileName {
+    min-height: 24px;
+    gap: 6px;
+  }
+  .fileEntry .fileName svg {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+  }
+  .fileEntry .icon {
+    width: 16px;
+    height: 24px;
+  }
+  .fileEntry .fileState {
+    gap: 3px;
+  }
+  .pageCount {
+    min-height: 28px;
+  }
+  .explorer .inspector {
+    position: static;
+    box-shadow: none;
+    width: clamp(200px, 26.6vw, 270px);
+    padding: 13px;
+    gap: 9px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .inspector h3 {
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .inspector small {
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .inspector .icon {
+    height: 16px;
+    width: 16px;
+  }
+  .inspector .row {
+    gap: 6px;
+  }
+  .inspector .row > .lucide {
+    width: 13px;
+    height: 13px;
+  }
+  .inspector .row > .lucide-file-code {
+    width: 20px;
+    height: 20px;
+  }
+  .inspector .link {
+    font-size: 11px;
+    line-height: 15px;
+    gap: 6px;
+  }
+  .queueInfo {
+    padding: 7px;
+    gap: 3px;
+  }
+}
